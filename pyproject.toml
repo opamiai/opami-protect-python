@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "opami-protect"
+dynamic = ["version"]
+description = "Python client for the Opami Protect API."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["httpx>=0.27,<1"]
+authors = [{ name = "Opami" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+]
+
+[project.urls]
+Homepage = "https://console.opami.ai/docs"
+Repository = "https://github.com/opamiai/opami-protect-python"
+
+[tool.hatch.version]
+path = "src/opami_protect/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/opami_protect"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/", "tests/", "README.md", "LICENSE", "pyproject.toml"]
+
+[dependency-groups]
+dev = ["pytest>=8", "build>=1.2", "twine>=7", "mypy~=2.4.0", "typing_extensions", "anyio>=4", "tomli>=2.0; python_version < '3.11'", "pyyaml>=6", "types-PyYAML", "ruff~=0.17.0"]
+
+[tool.mypy]
+strict = true
+python_version = "3.10"
+files = ["src/opami_protect", "scripts"]
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "unused-awaitable", "possibly-undefined"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+filterwarnings = [
+  "error::DeprecationWarning:opami_protect",
+  "error::PendingDeprecationWarning:opami_protect",
+]

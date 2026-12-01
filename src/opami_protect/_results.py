@@ -1,0 +1,237 @@
+"""Typed result objects and the pure parsers that build them."""
+
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from opami_protect._errors import OpamiProtectError
+
+_COST_RE = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+
+
+@dataclass(frozen=True)
+class Usage:
+    """What a detect call used.
+
+    ``characters`` is the number of characters billed. ``cost_eur`` is the
+    price in euros, exact: keep it a
+    Decimal; converting it to a binary floating-point number loses digits.
+    """
+
+    characters: int
+    cost_eur: Decimal
+
+
+def invalid_response(field: str) -> OpamiProtectError:
+    """Build the error for a malformed detect response; never includes the value."""
+    return OpamiProtectError(f"invalid detect response: {field}")
+
+
+def parse_usage(value: object) -> Usage:
+    """Read the ``usage`` object of a detect response; extra keys are ignored."""
+    if not isinstance(value, dict):
+        raise invalid_response("usage")
+    characters = value.get("characters")
+    if not isinstance(characters, int) or isinstance(characters, bool) or characters < 0:
+        raise invalid_response("usage.characters")
+    cost = value.get("cost_eur")
+    if not isinstance(cost, str) or _COST_RE.fullmatch(cost) is None:
+        raise invalid_response("usage.cost_eur")
+    return Usage(characters=characters, cost_eur=Decimal(cost))
+
+
+@dataclass(frozen=True, kw_only=True)
+class Detection:
+    """One private or sensitive detail found in the submitted text.
+
+    ``start`` and ``end`` are zero-based, end-exclusive Unicode code points,
+    the same as Python ``str`` indexing, so ``text[d.start:d.end] == d.text``
+    for the text passed to ``detect``. They are not byte or UTF-16 offsets.
+    ``type == "unknown"`` marks an untyped span. ``entity_id`` is opaque and
+    only meaningful within one response.
+    """
+
+    text: str = field(repr=False)
+    type: str
+    start: int
+    end: int
+    entity_id: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Placeholder:
+    """One placeholder in ``placeholder_text`` (``output="placeholders"``).
+
+    ``text`` is the real first mention of the private detail, so store it
+    carefully; it is hidden from ``repr``. ``entity_id`` is opaque.
+    """
+
+    placeholder: str
+    entity_id: str = field(repr=False)
+    type: str
+    text: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Replacement:
+    """One substitution in ``replaced_text`` (``output="replace"``).
+
+    ``start`` and ``end`` are zero-based, end-exclusive Unicode code points in
+    the submitted text, not in ``replaced_text``.
+    """
+
+    start: int
+    end: int
+    type: str
+    value: str = field(repr=False)
+
+
+@dataclass(frozen=True, kw_only=True)
+class DetectResult:
+    """The parsed result of a detect call.
+
+    Fields: ``request_id``, ``model``, ``detections`` (in the API's order) and
+    ``usage``. With ``output="placeholders"`` also ``placeholder_text`` and
+    ``placeholders``; with ``output="replace"`` also ``replaced_text`` and
+    ``replacements``. Fields of other modes are ``None``. The repr shows
+    counts, never the detected text.
+    """
+
+    request_id: str
+    model: str
+    detections: list[Detection]
+    usage: Usage
+    placeholder_text: str | None = None
+    placeholders: list[Placeholder] | None = None
+    replaced_text: str | None = None
+    replacements: list[Replacement] | None = None
+
+    def __repr__(self) -> str:
+        n = len(self.detections)
+        noun = "detection" if n == 1 else "detections"
+        extra = ""
+        if self.placeholders is not None:
+            m = len(self.placeholders)
+            word = "placeholder" if m == 1 else "placeholders"
+            extra += f", placeholder_text=<hidden>, placeholders=<{m} {word}>"
+        if self.replacements is not None:
+            m = len(self.replacements)
+            word = "replacement" if m == 1 else "replacements"
+            extra += f", replaced_text=<hidden>, replacements=<{m} {word}>"
+        return (
+            f"DetectResult(request_id={self.request_id!r}, model={self.model!r}, "
+            f"detections=<{n} {noun}>, usage={self.usage!r}{extra})"
+        )
+
+
+def _parse_detection(item: object, path: str) -> Detection:
+    if not isinstance(item, dict):
+        raise invalid_response(path)
+    text = item.get("text")
+    if not isinstance(text, str):
+        raise invalid_response(f"{path}.text")
+    kind = item.get("type")
+    if not isinstance(kind, str):
+        raise invalid_response(f"{path}.type")
+    start = item.get("start")
+    if not isinstance(start, int) or isinstance(start, bool) or start < 0:
+        raise invalid_response(f"{path}.start")
+    end = item.get("end")
+    if not isinstance(end, int) or isinstance(end, bool) or end < start:
+        raise invalid_response(f"{path}.end")
+    entity_id = item.get("entity_id")
+    if not isinstance(entity_id, str):
+        raise invalid_response(f"{path}.entity_id")
+    return Detection(text=text, type=kind, start=start, end=end, entity_id=entity_id)
+
+
+def _str_field(item: dict[object, object], key: str, path: str) -> str:
+    value = item.get(key)
+    if not isinstance(value, str):
+        raise invalid_response(f"{path}.{key}")
+    return value
+
+
+def _parse_placeholder(item: object, path: str) -> Placeholder:
+    if not isinstance(item, dict):
+        raise invalid_response(path)
+    return Placeholder(
+        placeholder=_str_field(item, "placeholder", path),
+        entity_id=_str_field(item, "entity_id", path),
+        type=_str_field(item, "type", path),
+        text=_str_field(item, "text", path),
+    )
+
+
+def _parse_replacement(item: object, path: str) -> Replacement:
+    if not isinstance(item, dict):
+        raise invalid_response(path)
+    start = item.get("start")
+    if not isinstance(start, int) or isinstance(start, bool) or start < 0:
+        raise invalid_response(f"{path}.start")
+    end = item.get("end")
+    if not isinstance(end, int) or isinstance(end, bool) or end < start:
+        raise invalid_response(f"{path}.end")
+    return Replacement(
+        start=start,
+        end=end,
+        type=_str_field(item, "type", path),
+        value=_str_field(item, "value", path),
+    )
+
+
+def parse_detect_response(data: object, *, output: str | None = None) -> DetectResult:
+    """Build a DetectResult from a decoded detect body; offsets pass through.
+
+    Only the fields of the requested ``output`` mode are read.
+    """
+    if not isinstance(data, dict):
+        raise invalid_response("body")
+    request_id = data.get("request_id")
+    if not isinstance(request_id, str):
+        raise invalid_response("request_id")
+    model = data.get("model")
+    if not isinstance(model, str):
+        raise invalid_response("model")
+    raw = data.get("detections")
+    if not isinstance(raw, list):
+        raise invalid_response("detections")
+    detections = [_parse_detection(item, f"detections[{i}]") for i, item in enumerate(raw)]
+    usage = parse_usage(data.get("usage"))
+    if output == "placeholders":
+        placeholder_text = data.get("placeholder_text")
+        if not isinstance(placeholder_text, str):
+            raise invalid_response("placeholder_text")
+        raw_ph = data.get("placeholders")
+        if not isinstance(raw_ph, list):
+            raise invalid_response("placeholders")
+        placeholders = [
+            _parse_placeholder(item, f"placeholders[{i}]") for i, item in enumerate(raw_ph)
+        ]
+        return DetectResult(
+            request_id=request_id,
+            model=model,
+            detections=detections,
+            usage=usage,
+            placeholder_text=placeholder_text,
+            placeholders=placeholders,
+        )
+    if output == "replace":
+        replaced_text = data.get("replaced_text")
+        if not isinstance(replaced_text, str):
+            raise invalid_response("replaced_text")
+        raw_rp = data.get("replacements")
+        if not isinstance(raw_rp, list):
+            raise invalid_response("replacements")
+        replacements = [
+            _parse_replacement(item, f"replacements[{i}]") for i, item in enumerate(raw_rp)
+        ]
+        return DetectResult(
+            request_id=request_id,
+            model=model,
+            detections=detections,
+            usage=usage,
+            replaced_text=replaced_text,
+            replacements=replacements,
+        )
+    return DetectResult(request_id=request_id, model=model, detections=detections, usage=usage)
