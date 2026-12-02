@@ -1,5 +1,7 @@
 # opami-protect
 
+[![PyPI](https://img.shields.io/pypi/v/opami-protect)](https://pypi.org/project/opami-protect/)
+
 Hide private and sensitive data in a text before you send it to a model, then put the real details back in the answer.
 
 ## Install
