@@ -40,8 +40,8 @@ class OpamiProtect:
         Args:
             api_key: The Opami Protect API key (``opk_...``). If ``None``, the
                 ``OPAMI_API_KEY`` environment variable is used.
-            base_url: The API base URL. If ``None``, ``OPAMI_BASE_URL`` or the
-                default ``https://api-protect.opami.ai``.
+            base_url: The API base URL. If ``None``, the default
+                ``https://api-protect.opami.ai``.
             timeout: Seconds per attempt. Default 65.
             max_retries: Extra attempts after an error that is safe to retry,
                 such as a 429. Default 2 (3 attempts in all); 0 turns retries
