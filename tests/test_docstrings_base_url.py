@@ -33,7 +33,7 @@ def test_no_public_docstring_names_base_url_env(label: str, doc: str) -> None:
 
 @pytest.mark.parametrize("cls", _CLIENTS, ids=lambda c: c.__name__)
 def test_base_url_arg_wording(cls: type) -> None:
-    flat = re.sub(r"\s+", " ", inspect.getdoc(cls.__init__) or "")
+    flat = re.sub(r"\s+", " ", inspect.getdoc(inspect.getattr_static(cls, "__init__")) or "")
     assert (
         "base_url: The API base URL. If ``None``, the default "
         "``https://api-protect.opami.ai``." in flat
