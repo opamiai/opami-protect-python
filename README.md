@@ -63,17 +63,16 @@ When the model call runs later (a queue, a background job, another process), sto
 import dataclasses
 import json
 
-from opami_protect import Protected
+from opami_protect import restore
 
 # Save the list with the job. It holds the real details.
 stored = json.dumps([dataclasses.asdict(p) for p in protected.placeholders])
 
-# Later, anywhere: rebuild and restore.
-later = Protected.from_placeholders(json.loads(stored))
-print(later.restore(answer))
+# Later, anywhere: restore the answer from the stored list.
+print(restore(answer, json.loads(stored)))
 ```
 
-`stored` contains the real details (each entry's `text`), so keep it as carefully as the original text, and delete it when the answer is restored. A rebuilt object only restores: its `text` is empty.
+`stored` contains the real details (each entry's `text`), so keep it as carefully as the original text, and delete it when the answer is restored. `Protected.from_placeholders(json.loads(stored)).restore(answer)` gives the same result; that rebuilt object only restores, and its `text` is empty.
 
 ## Async
 

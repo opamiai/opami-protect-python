@@ -181,5 +181,11 @@ def test_word_rules() -> None:
 
 def test_restore_later() -> None:
     text = section("Quickstart")
-    needles = ["### Restore later", "Protected.from_placeholders", "json.loads", "real details"]
+    needles = [
+        "### Restore later",
+        "from opami_protect import restore",
+        "restore(answer, json.loads(stored))",
+        "Protected.from_placeholders",
+        "real details",
+    ]
     assert missing(text, needles) == []
