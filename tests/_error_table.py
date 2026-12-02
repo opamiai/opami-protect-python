@@ -2,7 +2,8 @@
 
 Source: SB-6 "Typed errors" (one class per code under
 its status group) and the codes in ``api/src/error.rs`` (commit 305341c), read
-20 Nov 2026. Rows are ``(status, code, group class name, code class name)``.
+20 Nov 2026, and the on-premise group B codes in `api/src/error.rs` (b9e1ec8),
+read 2 Dec 2026. Rows are ``(status, code, group class name, code class name)``.
 """
 
 from __future__ import annotations
@@ -35,7 +36,28 @@ ERROR_ROWS: list[tuple[int, str, str, str]] = [
         "ServiceUnavailableError",
         "AccessCheckUnavailableError",
     ),
+    (503, "lease_expired", "ServiceUnavailableError", "LeaseExpiredError"),
+    (503, "licence_stopped", "ServiceUnavailableError", "LicenceStoppedError"),
+    (503, "capacity_reached", "ServiceUnavailableError", "CapacityReachedError"),
+    (503, "runtime_refused", "ServiceUnavailableError", "RuntimeRefusedError"),
+    (503, "agent_starting", "ServiceUnavailableError", "AgentStartingError"),
+    (503, "build_not_allowed", "ServiceUnavailableError", "BuildNotAllowedError"),
+    (503, "lease_invalid", "ServiceUnavailableError", "LeaseInvalidError"),
+    (503, "package_invalid", "ServiceUnavailableError", "PackageInvalidError"),
 ]
+
+ONPREM_CODES: frozenset[str] = frozenset(
+    {
+        "lease_expired",
+        "licence_stopped",
+        "capacity_reached",
+        "runtime_refused",
+        "agent_starting",
+        "build_not_allowed",
+        "lease_invalid",
+        "package_invalid",
+    }
+)
 
 GROUP_CODES: frozenset[str] = frozenset(
     {"insufficient_credit", "request_timeout", "rate_limited", "service_unavailable"}

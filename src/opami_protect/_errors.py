@@ -312,6 +312,38 @@ class AccessCheckUnavailableError(ServiceUnavailableError):
     """HTTP 503, code ``access_check_unavailable``."""
 
 
+class LeaseExpiredError(ServiceUnavailableError):
+    """HTTP 503, code ``lease_expired`` (on-premise runtime)."""
+
+
+class LicenceStoppedError(ServiceUnavailableError):
+    """HTTP 503, code ``licence_stopped`` (on-premise runtime)."""
+
+
+class CapacityReachedError(ServiceUnavailableError):
+    """HTTP 503, code ``capacity_reached`` (on-premise runtime)."""
+
+
+class RuntimeRefusedError(ServiceUnavailableError):
+    """HTTP 503, code ``runtime_refused`` (on-premise runtime)."""
+
+
+class AgentStartingError(ServiceUnavailableError):
+    """HTTP 503, code ``agent_starting`` (on-premise runtime)."""
+
+
+class BuildNotAllowedError(ServiceUnavailableError):
+    """HTTP 503, code ``build_not_allowed`` (on-premise runtime)."""
+
+
+class LeaseInvalidError(ServiceUnavailableError):
+    """HTTP 503, code ``lease_invalid`` (on-premise runtime)."""
+
+
+class PackageInvalidError(ServiceUnavailableError):
+    """HTTP 503, code ``package_invalid`` (on-premise runtime)."""
+
+
 _STATUS_CLASSES: Final[Mapping[int, type[APIStatusError]]] = MappingProxyType(
     {
         400: BadRequestError,
@@ -350,6 +382,14 @@ _CODE_CLASSES: Final[Mapping[tuple[int, str], type[APIStatusError]]] = MappingPr
         (503, "service_unavailable"): ServiceUnavailableError,
         (503, "model_unavailable"): ModelUnavailableError,
         (503, "access_check_unavailable"): AccessCheckUnavailableError,
+        (503, "lease_expired"): LeaseExpiredError,
+        (503, "licence_stopped"): LicenceStoppedError,
+        (503, "capacity_reached"): CapacityReachedError,
+        (503, "runtime_refused"): RuntimeRefusedError,
+        (503, "agent_starting"): AgentStartingError,
+        (503, "build_not_allowed"): BuildNotAllowedError,
+        (503, "lease_invalid"): LeaseInvalidError,
+        (503, "package_invalid"): PackageInvalidError,
     }
 )
 
