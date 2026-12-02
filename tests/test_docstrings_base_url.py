@@ -11,9 +11,7 @@ _DUNDERS = ("__enter__", "__exit__", "__aenter__", "__aexit__")
 
 
 def _collect() -> list[tuple[str, str]]:
-    pairs: list[tuple[str, str]] = [
-        ("opami_protect", inspect.getdoc(opami_protect) or "")
-    ]
+    pairs: list[tuple[str, str]] = [("opami_protect", inspect.getdoc(opami_protect) or "")]
     for cls in _CLIENTS:
         names = {"__init__"}
         names.update(n for n, _ in inspect.getmembers(cls) if not n.startswith("_"))
@@ -53,7 +51,5 @@ def test_env_var_still_works(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPAMI_BASE_URL", "https://staging.example")
     with OpamiProtect(api_key="opk_test") as client:
         assert client.base_url == "https://staging.example"
-    with OpamiProtect(
-        api_key="opk_test", base_url="https://arg.example"
-    ) as client:
+    with OpamiProtect(api_key="opk_test", base_url="https://arg.example") as client:
         assert client.base_url == "https://arg.example"
