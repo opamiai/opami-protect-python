@@ -505,8 +505,8 @@ def test_max_retries_docstring(cls: Any) -> None:
     doc = max_retries_doc(cls)
     assert TS20_TEXT + " " + TS21_TEXT in flat(doc)
     assert '`str(err)` ends with "The call may have run."' in doc
-    assert "a connect timeout" in doc
     flat_doc = flat(doc)
+    assert "a connect timeout" in flat_doc
     for phrase in (
         "a read or write timeout",
         "a connection dropped after the request was sent",
