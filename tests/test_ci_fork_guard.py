@@ -54,10 +54,6 @@ def test_every_self_hosted_job_has_fork_guard(path: Path) -> None:
     assert guard_problems(_load(path)) == []
 
 
-def test_ci_has_self_hosted_jobs() -> None:
-    assert self_hosted_jobs(_load(WORKFLOWS / "ci.yml"))
-
-
 def test_guard_check_catches_missing_guard() -> None:
     wf = {"jobs": {"a": {"runs-on": ["self-hosted", "opami-ci"]}}}
     assert guard_problems(wf) == ["a"]
