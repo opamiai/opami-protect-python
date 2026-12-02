@@ -1,4 +1,4 @@
-"""Static gate for R-28 (nothing is published before launch) and R-39 (locked build).
+"""Static gate for R-28 (nothing is published before launch), R-40 (checks before upload) and R-39 (locked build).
 
 The workflow files under ``.github/`` are checked as text and as parsed YAML.
 Each check returns a list of problems. The real files must give none, and
@@ -268,6 +268,45 @@ def check_locked_build(files: Files) -> list[str]:
     return problems
 
 
+PYTEST_RUN = re.compile(r"^uv run --locked pytest( -rs)?$")
+
+
+def _truthy(value: Any) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "false", "0", "no", "off")
+    return bool(value)
+
+
+def check_release_checks(files: Files) -> list[str]:
+    data = publish_data(files)
+    if data is None:
+        return ["release_checks: publish.yml is missing"]
+    steps = steps_of(jobs_of(data).get("build"))
+    runs = [str(s.get("run", "")).strip() for s in steps]
+    uses = [str(s.get("uses", "")) for s in steps]
+    upload = next((i for i, u in enumerate(uses) if "upload-artifact" in u), None)
+    problems: list[str] = []
+    if upload is None:
+        problems.append("release_checks: build has no upload-artifact step")
+    for label, pattern in (
+        ("ruff check", r"\bruff\s+check\b"),
+        ("mypy --strict", r"\bmypy\b.*--strict"),
+        ("pytest", r"\bpytest\b"),
+    ):
+        idx = next((i for i, r in enumerate(runs) if re.search(pattern, r)), None)
+        if idx is None:
+            problems.append(f"release_checks: build has no {label} step")
+        elif upload is not None and idx > upload:
+            problems.append(f"release_checks: {label} must run before upload-artifact")
+    for run in runs:
+        if re.search(r"\bpytest\b", run) and not PYTEST_RUN.match(run):
+            problems.append(f"release_checks: pytest must run in full, got: {run}")
+    for step in steps:
+        if _truthy(step.get("continue-on-error", False)):
+            problems.append("release_checks: a build step has continue-on-error")
+    return problems
+
+
 CHECKS: dict[str, Callable[[Files], list[str]]] = {
     "triggers": check_triggers,
     "gate": check_gate,
@@ -278,6 +317,7 @@ CHECKS: dict[str, Callable[[Files], list[str]]] = {
     "pinned": check_pinned,
     "order": check_order,
     "locked_build": check_locked_build,
+    "release_checks": check_release_checks,
 }
 
 
@@ -404,6 +444,23 @@ def _build_before_sync(data: dict[Any, Any]) -> None:
     steps[a], steps[b] = steps[b], steps[a]
 
 
+def _drop_run(needle: str) -> Callable[[dict[Any, Any]], None]:
+    def edit(data: dict[Any, Any]) -> None:
+        del _build_steps(data)[_find(data, "run", needle)]
+
+    return edit
+
+
+def _pytest_after_upload(data: dict[Any, Any]) -> None:
+    steps = _build_steps(data)
+    step = steps.pop(_find(data, "run", "pytest"))
+    steps.append(step)
+
+
+def _continue_on_error(data: dict[Any, Any]) -> None:
+    _build_steps(data)[_find(data, "run", "pytest")]["continue-on-error"] = True
+
+
 WORKFLOW_MUTATIONS: dict[str, Callable[[dict[Any, Any]], None]] = {
     "pull_request": _add_trigger("pull_request", None),
     "workflow_dispatch": _add_trigger("workflow_dispatch", None),
@@ -429,6 +486,12 @@ WORKFLOW_MUTATIONS: dict[str, Callable[[dict[Any, Any]], None]] = {
     "bare_build": _rewrite_run("-m build", "python -m build"),
     "no_setup_uv": _no_setup_uv,
     "build_before_sync": _build_before_sync,
+    "drop_pytest": _drop_run("pytest"),
+    "pytest_after_upload": _pytest_after_upload,
+    "drop_ruff": _drop_run("ruff check"),
+    "drop_mypy": _drop_run("mypy"),
+    "pytest_subset": _rewrite_run("pytest", "uv run --locked pytest -rs -k detect"),
+    "continue_on_error": _continue_on_error,
 }
 
 
