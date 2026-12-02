@@ -1,4 +1,4 @@
-"""Static gate for R-28: nothing is published before launch.
+"""Static gate for R-28 (nothing is published before launch) and R-39 (locked build).
 
 The workflow files under ``.github/`` are checked as text and as parsed YAML.
 Each check returns a list of problems. The real files must give none, and
@@ -84,7 +84,7 @@ def publish_data(files: Files) -> dict[Any, Any] | None:
     return load(files[PUBLISH]) if PUBLISH in files else None
 
 
-# --- checks 1 to 8 -------------------------------------------------------
+# --- checks 1 to 9 -------------------------------------------------------
 
 
 def check_triggers(files: Files) -> list[str]:
@@ -229,6 +229,45 @@ def check_order(files: Files) -> list[str]:
     return problems
 
 
+PIP_INSTALL = re.compile(r"\bpip3?\s+install\b")
+UV_CALL = re.compile(r"\buv\s+(sync|run)\b")
+SYNC = "uv sync --locked"
+BUILD = "uv run --locked python -m build"
+TWINE = "uv run --locked twine check --strict"
+
+
+def _first(runs: list[str], needle: str) -> int | None:
+    return next((i for i, r in enumerate(runs) if needle in r), None)
+
+
+def check_locked_build(files: Files) -> list[str]:
+    data = publish_data(files)
+    if data is None:
+        return ["locked_build: publish.yml is missing"]
+    jobs = jobs_of(data)
+    problems: list[str] = []
+    for jname, job in jobs.items():
+        for step in steps_of(job):
+            if PIP_INSTALL.search(str(step.get("run", ""))):
+                problems.append(f"locked_build: job {jname} runs pip install")
+    steps = steps_of(jobs.get("build"))
+    runs = [str(s.get("run", "")) for s in steps]
+    if not any(str(s.get("uses", "")).startswith("astral-sh/setup-uv@") for s in steps):
+        problems.append("locked_build: build has no astral-sh/setup-uv step")
+    for run in runs:
+        if UV_CALL.search(run) and "--locked" not in run:
+            problems.append(f"locked_build: uv without --locked: {run}")
+        if ("python -m build" in run or "twine" in run) and not run.startswith("uv run --locked "):
+            problems.append(f"locked_build: needs the uv run --locked prefix: {run}")
+    idx = [_first(runs, n) for n in (SYNC, BUILD, TWINE)]
+    for needle, i in zip((SYNC, BUILD, TWINE), idx, strict=True):
+        if i is None:
+            problems.append(f"locked_build: build lacks a step running {needle}")
+    if None not in idx and not (idx[0] < idx[1] < idx[2]):  # type: ignore[operator]
+        problems.append("locked_build: order must be sync, build, twine check")
+    return problems
+
+
 CHECKS: dict[str, Callable[[Files], list[str]]] = {
     "triggers": check_triggers,
     "gate": check_gate,
@@ -238,6 +277,7 @@ CHECKS: dict[str, Callable[[Files], list[str]]] = {
     "permissions": check_permissions,
     "pinned": check_pinned,
     "order": check_order,
+    "locked_build": check_locked_build,
 }
 
 
@@ -327,6 +367,43 @@ def _run_script_step(data: dict[Any, Any]) -> None:
     data["jobs"]["build"]["steps"].insert(0, {"run": "python scripts/anything.py"})
 
 
+def _build_steps(data: dict[Any, Any]) -> list[dict[Any, Any]]:
+    steps: list[dict[Any, Any]] = data["jobs"]["build"]["steps"]
+    return steps
+
+
+def _find(data: dict[Any, Any], key: str, needle: str) -> int:
+    return next(i for i, s in enumerate(_build_steps(data)) if needle in str(s.get(key, "")))
+
+
+def _add_build_run(run: str) -> Callable[[dict[Any, Any]], None]:
+    def edit(data: dict[Any, Any]) -> None:
+        _build_steps(data).insert(_find(data, "run", "uv sync"), {"run": run})
+
+    return edit
+
+
+def _pip_in_publish(data: dict[Any, Any]) -> None:
+    data["jobs"]["publish"]["steps"].insert(0, {"run": "pip install build"})
+
+
+def _rewrite_run(needle: str, new: str) -> Callable[[dict[Any, Any]], None]:
+    def edit(data: dict[Any, Any]) -> None:
+        _build_steps(data)[_find(data, "run", needle)]["run"] = new
+
+    return edit
+
+
+def _no_setup_uv(data: dict[Any, Any]) -> None:
+    del _build_steps(data)[_find(data, "uses", "astral-sh/setup-uv@")]
+
+
+def _build_before_sync(data: dict[Any, Any]) -> None:
+    steps = _build_steps(data)
+    a, b = _find(data, "run", "uv sync"), _find(data, "run", "-m build")
+    steps[a], steps[b] = steps[b], steps[a]
+
+
 WORKFLOW_MUTATIONS: dict[str, Callable[[dict[Any, Any]], None]] = {
     "pull_request": _add_trigger("pull_request", None),
     "workflow_dispatch": _add_trigger("workflow_dispatch", None),
@@ -344,6 +421,14 @@ WORKFLOW_MUTATIONS: dict[str, Callable[[dict[Any, Any]], None]] = {
     "short_pin": _short_pin,
     "upload_before_checks": _upload_before_checks,
     "runs_script": _run_script_step,
+    "pip_install_step": _add_build_run('python -m pip install "build>=1.2"'),
+    "uv_pip_install_step": _add_build_run("uv pip install build"),
+    "pip_install_in_publish_job": _pip_in_publish,
+    "build_without_locked": _rewrite_run("-m build", "uv run python -m build"),
+    "sync_without_locked": _rewrite_run("uv sync", "uv sync"),
+    "bare_build": _rewrite_run("-m build", "python -m build"),
+    "no_setup_uv": _no_setup_uv,
+    "build_before_sync": _build_before_sync,
 }
 
 
