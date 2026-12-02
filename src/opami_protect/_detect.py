@@ -1,6 +1,8 @@
 """Request body for ``POST /v1/detect``: type checks, key order and JSON encoding.
 
-Pure functions: no I/O, no clock, no randomness. This is the only module in the
+Builds and checks the request body, and holds ``DetectCall``, the per-call retry
+state. ``DetectCall`` takes a UUID4 Idempotency-Key from
+``_core.new_idempotency_key`` when the caller gives none. This is the only module in the
 package that encodes JSON.
 """
 
@@ -162,7 +164,8 @@ class DetectCall:
             "idempotency_key_reused",
         ):
             raise _errors.with_may_have_run(self._previous_error) from err
-        # TS-21: admitted, released, key used up, so it is not retried.
+        # TS-21: not retried in 0.1.0, by Greg's decision (#5310): retrying a 503
+        # `model_unavailable` is deferred to a minor release after launch.
         if (err.status, err.code) == (503, "model_unavailable"):
             raise _errors.with_may_have_run(err)
         delay = _retry.retry_delay(

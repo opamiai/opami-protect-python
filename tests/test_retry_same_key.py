@@ -479,12 +479,14 @@ TS20_TEXT = (
 TS21_TEXT = (
     "A 408, or a 503 `service_unavailable` or `access_check_unavailable`, is retried "
     "with the same 0.5, 1, 2 s backoff, and every attempt sends the same "
-    "Idempotency-Key. A 503 `model_unavailable`, a dropped connection and a timeout "
-    "are not retried: the error is raised at once; `may_have_run` is True when the "
-    'request may have reached the API, and then `str(err)` ends with "The call may '
-    'have run." A refused connection or a connect timeout (nothing was sent) is '
-    "retried the same way, up to `max_retries` times, with the same key; if the last "
-    "attempt still fails, the error is raised with `may_have_run` False."
+    "Idempotency-Key. A 503 `model_unavailable`, a connection dropped after the "
+    "request was sent, and a read or write timeout are not retried: the error is "
+    "raised at once; `may_have_run` is True when the request may have reached the "
+    'API, and then `str(err)` ends with "The call may have run." A refused '
+    "connection, a failed TLS handshake, a connect timeout or a pool timeout "
+    "(nothing was sent) is retried the same way, up to `max_retries` times, with the "
+    "same key; if the last attempt still fails, the error is raised with "
+    "`may_have_run` False."
 )
 
 
@@ -504,8 +506,28 @@ def test_max_retries_docstring(cls: Any) -> None:
     assert TS20_TEXT + " " + TS21_TEXT in flat(doc)
     assert '`str(err)` ends with "The call may have run."' in doc
     assert "a connect timeout" in doc
+    flat_doc = flat(doc)
+    for phrase in (
+        "a read or write timeout",
+        "a connection dropped after the request was sent",
+        "a pool timeout",
+        "a failed TLS handshake",
+    ):
+        assert phrase in flat_doc
+    assert "a dropped connection and a timeout" not in flat_doc
     assert "its message ends with" not in doc
     assert "set to True" not in doc
+
+
+def test_detect_module_text_matches_rules() -> None:
+    import opami_protect._detect as detect_module
+
+    assert detect_module.__doc__ is not None
+    assert "randomness" not in detect_module.__doc__
+    assert "UUID4" in detect_module.__doc__
+    source = Path(detect_module.__file__ or "").read_text()
+    assert "key used up" not in source
+    assert "#5310" in source
 
 
 def test_max_retries_docstring_same_in_both() -> None:

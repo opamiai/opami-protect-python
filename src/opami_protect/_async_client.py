@@ -50,15 +50,17 @@ class AsyncOpamiProtect:
                 2 s and so on with jitter, up to 8 s. A 408, or a 503
                 `service_unavailable` or `access_check_unavailable`, is retried
                 with the same 0.5, 1, 2 s backoff, and every attempt sends the
-                same Idempotency-Key. A 503 `model_unavailable`, a dropped
-                connection and a timeout are not retried: the error is raised
-                at once; `may_have_run` is True when the request may have
-                reached the API, and then
+                same Idempotency-Key. A 503 `model_unavailable`, a connection
+                dropped after the request was sent, and a read or write
+                timeout are not retried: the error is raised at once;
+                `may_have_run` is True when the request may have reached the
+                API, and then
                 `str(err)` ends with "The call may have run."
-                A refused connection or a connect timeout (nothing was sent)
-                is retried the same way, up to `max_retries` times, with the
-                same key; if the last attempt still fails, the error is raised
-                with `may_have_run` False.
+                A refused connection, a failed TLS handshake, a connect
+                timeout or a pool timeout (nothing was sent) is retried the
+                same way, up to `max_retries` times, with the same key; if the
+                last attempt still fails, the error is raised with
+                `may_have_run` False.
                 Every other error is raised at once and never retried, whatever
                 the Idempotency-Key: for example a 400, 401, 402, 403, 404, 409,
                 413 or 500, a 429 with another code, or a 503 with another code.
