@@ -102,7 +102,9 @@ def check(err: APIStatusError, code: str, request_id: str = "req-0") -> None:
     assert err.may_have_run is False
     assert err.message == MESSAGES[code]
     assert "The call may have run." not in str(err)
-    assert str(err).endswith(END)
+    text = str(err)
+    assert text == f"{MESSAGES[code]} (request_id {request_id})"
+    assert text.removesuffix(f" (request_id {request_id})").endswith(END)
 
 
 @pytest.mark.anyio
