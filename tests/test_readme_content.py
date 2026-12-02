@@ -142,6 +142,16 @@ def test_errors_section() -> None:
         "may_have_run",
         "The call may have run.",
         "65",
+        "ServiceUnavailableError",
+        "on-premise",
+        "LeaseExpiredError",
+        "LicenceStoppedError",
+        "CapacityReachedError",
+        "RuntimeRefusedError",
+        "AgentStartingError",
+        "BuildNotAllowedError",
+        "LeaseInvalidError",
+        "PackageInvalidError",
     ]
     assert missing(text, needles) == []
     assert "Calls that may have run are not retried" not in text

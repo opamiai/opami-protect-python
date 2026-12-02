@@ -164,6 +164,8 @@ Every error the client or the API raises is an `OpamiProtectError`. (Bad argumen
 - A retry answered 409 `idempotency_key_reused` raises the error of the previous attempt, with `may_have_run` True. The 409 is its `__cause__`.
 - Every other error is raised at once.
 
+The on-premise runtime answers 503 with its own codes, each with its own class under `ServiceUnavailableError`: `LeaseExpiredError` (`lease_expired`), `LicenceStoppedError` (`licence_stopped`), `CapacityReachedError` (`capacity_reached`), `RuntimeRefusedError` (`runtime_refused`), `AgentStartingError` (`agent_starting`), `BuildNotAllowedError` (`build_not_allowed`), `LeaseInvalidError` (`lease_invalid`) and `PackageInvalidError` (`package_invalid`). The runtime processed nothing, so they are not retried and `may_have_run` is False. The message is the API's, unchanged.
+
 ```python
 from opami_protect import APIError, OpamiProtect
 
