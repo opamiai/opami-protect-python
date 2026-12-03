@@ -54,6 +54,7 @@ from opami_protect._results import (
     Replacement,
     Usage,
 )
+from opami_protect._session import AsyncSession, Session
 from opami_protect._version import __version__
 
 # Every public class and function must be added to __all__ (TS-2 section 3).
@@ -67,6 +68,7 @@ __all__ = [
     "AccountNotActiveError",
     "AgentStartingError",
     "AsyncOpamiProtect",
+    "AsyncSession",
     "AuthenticationError",
     "BadRequestError",
     "BuildNotAllowedError",
@@ -103,6 +105,7 @@ __all__ = [
     "RequestTooLargeError",
     "RuntimeRefusedError",
     "ServiceUnavailableError",
+    "Session",
     "TextTooLongError",
     "UnauthorizedError",
     "UnknownCategoryError",

@@ -21,6 +21,8 @@ from opami_protect._detect import DetectCall, OutputMode
 from opami_protect._errors import OpamiProtectError
 from opami_protect._protect import ProtectCall, Protected
 from opami_protect._results import DetectResult
+from opami_protect._session import AsyncSession
+from opami_protect._split import DEFAULT_MAX_CHARS, check_max_chars
 
 
 class AsyncOpamiProtect:
@@ -207,6 +209,41 @@ class AsyncOpamiProtect:
                 idempotency_key=idempotency_key,
                 max_retries=self._max_retries,
             )
+        )
+
+    def session(
+        self,
+        *,
+        model: str = DEFAULT_MODEL,
+        exclude: Sequence[str] | None = None,
+        max_chars: int = DEFAULT_MAX_CHARS,
+    ) -> AsyncSession:
+        """Start a session: one placeholder map for long texts and many documents.
+
+        ``session.protect(text)`` splits a text longer than ``max_chars`` into
+        overlapping parts and sends them one after another; every text the
+        session protects shares its labels, linked by exact spelling.
+        ``session.restore(answer)`` puts back every real detail the session
+        has seen. The map stays in your process and is never sent to the API.
+        It holds the real private details: treat it as carefully as the
+        original texts.
+
+        Args:
+            model: The Opami Protect model name, used for every call of the
+                session. Defaults to ``"protect-v1"``.
+            exclude: Entity types to leave alone, used for every call. Not
+                sent when ``None``.
+            max_chars: The largest part, in code points. The default mirrors
+                the production API's ``PROTECT_MAX_TEXT_CHARS``; pass your
+                on-premise ``PROTECT_MAX_TEXT_CHARS`` if it is lower. Must be
+                an int of at least 1,000: raises ``TypeError`` or
+                ``ValueError`` here otherwise.
+
+        The overlap between parts is billed: about 200 characters per extra
+        part.
+        """
+        return AsyncSession(
+            self, model=model, exclude=exclude, max_chars=check_max_chars(max_chars)
         )
 
     async def _sleep(self, seconds: float) -> None:
