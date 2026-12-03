@@ -80,7 +80,7 @@ def test_naming_rule(status: int, code: str, group_name: str, code_name: str) ->
 
 
 def test_tables_match_error_rows() -> None:
-    assert len(ERROR_ROWS) == 30
+    assert len(ERROR_ROWS) == 31
     source = {key: cls.__name__ for key, cls in _CODE_CLASSES.items()}
     copy = {(status, code): name for status, code, _, name in ERROR_ROWS}
     assert source == copy
@@ -347,7 +347,7 @@ def test_exports() -> None:
         "APIError",
         "APIStatusError",
     }
-    assert len(names) == 37
+    assert len(names) == 38
     for name in names:
         assert hasattr(opami_protect, name)
         assert name in opami_protect.__all__

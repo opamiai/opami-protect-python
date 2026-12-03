@@ -22,6 +22,12 @@ ERROR_ROWS: list[tuple[int, str, str, str]] = [
     (403, "account_not_active", "PermissionDeniedError", "AccountNotActiveError"),
     (403, "profile_required", "PermissionDeniedError", "ProfileRequiredError"),
     (403, "mfa_required", "PermissionDeniedError", "MfaRequiredError"),
+    (
+        403,
+        "evaluation_cap_reached",
+        "PermissionDeniedError",
+        "EvaluationCapReachedError",
+    ),
     (408, "request_timeout", "RequestTimeoutError", "RequestTimeoutError"),
     (409, "idempotency_key_reused", "ConflictError", "IdempotencyKeyReusedError"),
     (413, "text_too_long", "PayloadTooLargeError", "TextTooLongError"),

@@ -102,3 +102,18 @@ def test_stub_message_gone() -> None:
     root = pathlib.Path(opami_protect.__file__).parent
     for path in root.rglob("*.py"):
         assert "unexpected HTTP status" not in path.read_text()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("cls", CLIENTS)
+async def test_evaluation_cap_reached_not_retried(cls: Any) -> None:
+    calls: list[int] = []
+    handler = make_handler(403, "evaluation_cap_reached", calls)
+    client = cls(api_key="opk_test", max_retries=2, _transport=httpx.MockTransport(handler))
+    with pytest.raises(opami_protect.EvaluationCapReachedError) as info:
+        await call(client, "detect")
+    err = info.value
+    assert isinstance(err, opami_protect.PermissionDeniedError)
+    assert err.may_have_run is False
+    assert err.message == "m-evaluation_cap_reached"
+    assert len(calls) == 1

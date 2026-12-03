@@ -281,6 +281,10 @@ class MfaRequiredError(PermissionDeniedError):
     """HTTP 403, code ``mfa_required``."""
 
 
+class EvaluationCapReachedError(PermissionDeniedError):
+    """HTTP 403, code ``evaluation_cap_reached``."""
+
+
 class IdempotencyKeyReusedError(ConflictError):
     """A call that charged, or is still running, used this Idempotency-Key in the
     last 24 hours, so the API did not run the call again. (A key from a call that
@@ -373,6 +377,7 @@ _CODE_CLASSES: Final[Mapping[tuple[int, str], type[APIStatusError]]] = MappingPr
         (403, "account_not_active"): AccountNotActiveError,
         (403, "profile_required"): ProfileRequiredError,
         (403, "mfa_required"): MfaRequiredError,
+        (403, "evaluation_cap_reached"): EvaluationCapReachedError,
         (408, "request_timeout"): RequestTimeoutError,
         (409, "idempotency_key_reused"): IdempotencyKeyReusedError,
         (413, "text_too_long"): TextTooLongError,
