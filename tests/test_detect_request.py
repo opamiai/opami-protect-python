@@ -167,4 +167,10 @@ def test_json_dumps_only_in_encode_json() -> None:
         n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "encode_json"
     )
     allowed = {("_detect.py", n.lineno) for n in ast.walk(encode) if isinstance(n, ast.Call)}
+    # Session.to_json() (TS-42 §6) builds the stored state locally; it is never sent.
+    session_tree = ast.parse((root / "_session.py").read_text())
+    dump_state = next(
+        n for n in session_tree.body if isinstance(n, ast.FunctionDef) and n.name == "_dump_state"
+    )
+    allowed |= {("_session.py", n.lineno) for n in ast.walk(dump_state) if isinstance(n, ast.Call)}
     assert [o for o in offenders if o not in allowed] == []
