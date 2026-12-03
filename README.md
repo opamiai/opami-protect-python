@@ -74,6 +74,40 @@ print(restore(answer, json.loads(stored)))
 
 `stored` contains the real details (each entry's `text`), so keep it as carefully as the original text, and delete it when the answer is restored. `Protected.from_placeholders(json.loads(stored)).restore(answer)` gives the same result; that rebuilt object only restores, and its `text` is empty.
 
+## Long texts and many documents
+
+One call takes up to 20,000 characters on the cloud API. A longer text raises `TextTooLongError` from `protect()`. A session handles long texts, and keeps the same labels across many documents:
+
+```python
+from opami_protect import OpamiProtect
+
+
+def call_model(prompt: str) -> str:
+    # Put your model call here. It returns the answer text.
+    return f"Here is your draft: {prompt}"
+
+
+long_document = "Ana Silva wrote this report for Rui Costa. " + "The team met again on Monday. " * 1000
+second_document = "Please thank Ana Silva."
+
+with OpamiProtect() as client:
+    session = client.session()  # one session for all the texts that belong together
+
+    first = session.protect(long_document)  # split into parts, sent one after another
+    second = session.protect(second_document)  # the same value keeps the same label
+
+    answer = call_model(first.text) + "\n" + call_model(second.text)
+    print(session.restore(answer))  # restores the details of both documents
+```
+
+- `session.protect(text)` splits a long text at paragraph, sentence or word borders into parts of at most `max_chars` characters (default 20,000), with up to 200 characters of overlap between parts. On-premise users with a lower `PROTECT_MAX_TEXT_CHARS` pass it as `max_chars`: `client.session(max_chars=5000)`.
+- One session keeps the same label for the same value across all its parts and documents. New values get the next number. `session.restore(answer)` restores any of them.
+- Linking is by exact spelling, plus what the API grouped inside each part. "Ana Silva" and a lone "Dr. Silva" in another part can stay two labels. Two different people written with exactly the same name share one label, because the session cannot tell them apart. Check the label list if that matters to you.
+- The overlap is billed: about 200 characters per extra part, around 1%. If a later part fails, the parts already answered are billed and the session is unchanged.
+- The placeholder map stays in your process. Opami never receives or stores it: each request carries only its part of the text and the usual options.
+- `session.to_json()` and `client.session(state=...)` save and continue a session. The JSON holds the real details, so store it as carefully as the original text.
+- Do not merge the placeholder lists of separate `protect()` calls yourself: their numbers clash. Use a session instead.
+
 ## Async
 
 The async client does the same flow. It also reads your key from `OPAMI_API_KEY`.

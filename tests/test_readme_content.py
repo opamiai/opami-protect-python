@@ -8,6 +8,7 @@ from tests._wording import REPLACE_LIVE_SENTENCE, normalise
 HEADINGS = [
     "Install",
     "Quickstart",
+    "Long texts and many documents",
     "Async",
     "Detect",
     "Choose what stays visible",
@@ -199,3 +200,23 @@ def test_restore_later() -> None:
         "real details",
     ]
     assert missing(text, needles) == []
+
+
+def test_long_texts_section() -> None:
+    text = section("Long texts and many documents")
+    needles = [
+        "20,000",
+        "TextTooLongError",
+        "max_chars",
+        "PROTECT_MAX_TEXT_CHARS",
+        "exact spelling",
+        "same name",
+        "billed",
+        "never receives",
+        "to_json",
+        "state=",
+        "session.restore",
+        "Do not merge",
+    ]
+    assert missing(text, needles) == []
+    assert "OPAMI_BASE_URL" not in text
