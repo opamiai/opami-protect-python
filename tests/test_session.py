@@ -213,6 +213,40 @@ async def test_short_text_same_body_as_protect(cls: Any) -> None:
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("change", ["clear", "append"])
+async def test_exclude_list_copied_at_creation(cls: Any, change: str) -> None:
+    fake = FakeDetect(PEOPLE)
+    h = Harness(cls, fake)
+    ex = ["contact.email"]
+    session = h.session(exclude=ex)
+    if change == "clear":
+        ex.clear()
+    else:
+        ex.append("person")
+    await h.protect(session, "Ana Silva met Rui Costa.")
+    assert len(fake.bodies) == 1
+    assert fake.bodies[0]["exclude"] == ["contact.email"]
+    await h.close()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("cls", CLIENTS)
+async def test_exclude_str_raises_on_first_protect(cls: Any) -> None:
+    fake = FakeDetect(PEOPLE)
+    h = Harness(cls, fake)
+    session = h.session(exclude="contact.email")
+    text = "Ana Silva met Rui Costa."
+    with pytest.raises(TypeError) as plain:
+        await h.plain_protect(text, exclude="contact.email")
+    with pytest.raises(TypeError) as sess:
+        await h.protect(session, text)
+    assert str(sess.value) == str(plain.value)
+    assert fake.requests == []
+    await h.close()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("exclude", [None, ["contact.email"]])
 async def test_body_keys_and_ranges(cls: Any, exclude: list[str] | None) -> None:
     fake = FakeDetect(PEOPLE)

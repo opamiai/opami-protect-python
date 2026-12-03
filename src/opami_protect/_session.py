@@ -86,7 +86,7 @@ class _SessionBase:
         state: SessionMap | None = None,
     ) -> None:
         self._model = model
-        self._exclude = exclude
+        self._exclude = tuple(exclude) if isinstance(exclude, (list, tuple)) else exclude
         self._max_chars = max_chars
         self._map = state if state is not None else SessionMap()
 

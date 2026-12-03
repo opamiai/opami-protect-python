@@ -234,6 +234,8 @@ class AsyncOpamiProtect:
                 session. Defaults to ``"protect-v1"``.
             exclude: Entity types to leave alone, used for every call. Not
                 sent when ``None``.
+                A list or tuple is copied here, so changing it later does not
+                change the session.
             max_chars: The largest part, in code points. The default mirrors
                 the production API's ``PROTECT_MAX_TEXT_CHARS``; pass your
                 on-premise ``PROTECT_MAX_TEXT_CHARS`` if it is lower. Must be
