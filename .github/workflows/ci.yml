@@ -15,7 +15,6 @@ concurrency:
 
 jobs:
   checks:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository   # fork PRs never reach self-hosted runners (T-74)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -39,7 +38,6 @@ jobs:
       - run: uv run --locked python scripts/check_typed_wheel.py dist/*
 
   test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository   # fork PRs never reach self-hosted runners (T-74)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
