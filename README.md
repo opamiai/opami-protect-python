@@ -87,7 +87,9 @@ def call_model(prompt: str) -> str:
     return f"Here is your draft: {prompt}"
 
 
-long_document = "Ana Silva wrote this report for Rui Costa. " + "The team met again on Monday. " * 1000
+long_document = (
+    "Ana Silva wrote this report for Rui Costa. " + "The team met again on Monday. " * 1000
+)
 second_document = "Please thank Ana Silva."
 
 with OpamiProtect() as client:
