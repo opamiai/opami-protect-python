@@ -7,6 +7,7 @@ process: it is never sent to the API. The session logs nothing.
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
@@ -26,6 +27,28 @@ def _check_text(text: object) -> str:
     if not isinstance(text, str):
         raise TypeError(f"text must be a str, not {type(text).__name__}")
     return text
+
+
+def load_state(state: object) -> SessionMap:
+    """A session map from ``state``: a fresh map for ``None``, else ``to_json`` output.
+
+    Raises ``TypeError`` or ``ValueError``; messages name a path and a type,
+    never a value (the JSON holds real private details).
+    """
+    if state is None:
+        return SessionMap()
+    if not isinstance(state, str):
+        raise TypeError(f"state must be a str, not {type(state).__name__}")
+    try:
+        obj = json.loads(state)
+    except (ValueError, RecursionError):
+        # The decoder's message quotes the input: never echo it.
+        raise ValueError("state is not valid JSON") from None
+    return SessionMap.from_state(obj)
+
+
+def _dump_state(session_map: SessionMap) -> str:
+    return json.dumps(session_map.to_state(), ensure_ascii=False, separators=(",", ":"))
 
 
 def _parts_to_send(text: str, max_chars: int) -> list[tuple[int, int]]:
@@ -60,11 +83,12 @@ class _SessionBase:
         model: str,
         exclude: Sequence[str] | None,
         max_chars: int,
+        state: SessionMap | None = None,
     ) -> None:
         self._model = model
         self._exclude = exclude
         self._max_chars = max_chars
-        self._map = SessionMap()
+        self._map = state if state is not None else SessionMap()
 
     def _call(self, part: str, max_retries: int) -> ProtectCall:
         return ProtectCall(
@@ -114,10 +138,26 @@ class Session(_SessionBase):
         model: str,
         exclude: Sequence[str] | None,
         max_chars: int,
+        state: SessionMap | None = None,
     ) -> None:
-        super().__init__(model=model, exclude=exclude, max_chars=max_chars)
+        super().__init__(model=model, exclude=exclude, max_chars=max_chars, state=state)
         self._client = client
         self._lock = threading.Lock()
+
+    def to_json(self) -> str:
+        """The session map as a compact JSON string.
+
+        Store the result to continue later with ``client.session(state=...)``:
+        new texts keep the stored labels and continue the numbering. The JSON
+        holds the real private details (the real values and every spelling
+        seen), so store it as carefully as the original text. Its
+        ``"entities"`` list also works with the standalone ``restore``::
+
+            stored = session.to_json()
+            restore(answer, json.loads(stored)["entities"])  # == session.restore(answer)
+        """
+        with self._lock:
+            return _dump_state(self._map)
 
     def protect(self, text: str) -> Protected:
         """Hide the private details of ``text`` with this session's labels.
@@ -161,9 +201,24 @@ class AsyncSession(_SessionBase):
         model: str,
         exclude: Sequence[str] | None,
         max_chars: int,
+        state: SessionMap | None = None,
     ) -> None:
-        super().__init__(model=model, exclude=exclude, max_chars=max_chars)
+        super().__init__(model=model, exclude=exclude, max_chars=max_chars, state=state)
         self._client = client
+
+    def to_json(self) -> str:
+        """The session map as a compact JSON string.
+
+        Store the result to continue later with ``client.session(state=...)``:
+        new texts keep the stored labels and continue the numbering. The JSON
+        holds the real private details (the real values and every spelling
+        seen), so store it as carefully as the original text. Its
+        ``"entities"`` list also works with the standalone ``restore``::
+
+            stored = session.to_json()
+            restore(answer, json.loads(stored)["entities"])  # == session.restore(answer)
+        """
+        return _dump_state(self._map)
 
     async def protect(self, text: str) -> Protected:
         """Hide the private details of ``text`` with this session's labels.

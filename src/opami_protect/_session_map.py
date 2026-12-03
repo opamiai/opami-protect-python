@@ -8,10 +8,10 @@ stay stable across every text the session protects.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from opami_protect._results import Detection, Placeholder, Usage, invalid_response
 
@@ -22,6 +22,9 @@ LABEL_RE: Final = re.compile(r"^\[([A-Z][A-Z0-9_]*)_([1-9][0-9]*)\]$")
 """A placeholder label ``[LAB_n]``; group 1 is ``LAB``, group 2 is ``n``."""
 
 _Key = tuple[str, str]
+
+STATE_VERSION: Final = 1
+"""The ``version`` of the JSON shape written by ``SessionMap.to_state``."""
 
 
 def parse_label(label: str) -> tuple[str, int] | None:
@@ -108,6 +111,84 @@ class SessionMap:
         """A new list of every session entry, in session order."""
         return list(self.entities)
 
+    def to_state(self) -> dict[str, Any]:
+        """The map as a JSON-ready dict (TS-42 §6).
+
+        ``{"version": 1, "entities": [{"placeholder", "entity_id", "type",
+        "text", "aliases": [{"type", "text"}, ...]}, ...]}``: entities in
+        session order; ``aliases`` lists every other spelling linked to the
+        entity, in insertion order. It holds the real private details.
+        """
+        aliases: list[list[dict[str, str]]] = [[] for _ in self.entities]
+        for (type_, text), index in self.alias.items():
+            entity = self.entities[index]
+            if (type_, text) != (entity.type, entity.text):
+                aliases[index].append({"type": type_, "text": text})
+        return {
+            "version": STATE_VERSION,
+            "entities": [
+                {
+                    "placeholder": e.placeholder,
+                    "entity_id": e.entity_id,
+                    "type": e.type,
+                    "text": e.text,
+                    "aliases": aliases[k],
+                }
+                for k, e in enumerate(self.entities)
+            ],
+        }
+
+    @classmethod
+    def from_state(cls, obj: object) -> SessionMap:
+        """Rebuild a map from ``to_state`` output, checking it strictly.
+
+        Raises ``TypeError`` for a value of the wrong JSON type and
+        ``ValueError`` for a bad version, a missing key, a bad label, a
+        duplicate label, an ``entity_id`` that is not ``s<i+1>`` at index
+        ``i``, or a ``(type, text)`` spelling used more than once. Messages
+        name only a path and a type, never a value.
+        """
+        root = _mapping(obj, "state")
+        version = _field(root, "version", "state")
+        if isinstance(version, bool) or not isinstance(version, int):
+            raise TypeError(f"state.version must be an int, not {_type_name(version)}")
+        if version != STATE_VERSION:
+            raise ValueError(f"state.version must be {STATE_VERSION}")
+        entities = _sequence(_field(root, "entities", "state"), "state.entities")
+        result = cls()
+        labels: set[str] = set()
+        for i, item in enumerate(entities):
+            path = f"state.entities[{i}]"
+            entry = _mapping(item, path)
+            placeholder, entity_id, type_, text = (
+                _str(entry, key, path) for key in ("placeholder", "entity_id", "type", "text")
+            )
+            spellings: list[tuple[_Key, str]] = [((type_, text), path)]
+            raw_aliases = _sequence(_field(entry, "aliases", path), f"{path}.aliases")
+            for j, raw in enumerate(raw_aliases):
+                alias_path = f"{path}.aliases[{j}]"
+                alias = _mapping(raw, alias_path)
+                key = (_str(alias, "type", alias_path), _str(alias, "text", alias_path))
+                spellings.append((key, alias_path))
+            parsed = parse_label(placeholder)
+            if parsed is None:
+                raise ValueError(f"{path}.placeholder must be a label like [LAB_n]")
+            if placeholder in labels:
+                raise ValueError(f"{path}.placeholder repeats an earlier placeholder")
+            if entity_id != f"s{i + 1}":
+                raise ValueError(f"{path}.entity_id must be 's{i + 1}'")
+            for key, where in spellings:
+                if key in result.alias:
+                    raise ValueError(f"{where} repeats an earlier (type, text) spelling")
+                result.alias[key] = i
+            labels.add(placeholder)
+            lab, n = parsed
+            result.counters[lab] = max(result.counters.get(lab, 0), n)
+            result.entities.append(
+                Placeholder(placeholder=placeholder, entity_id=entity_id, type=type_, text=text)
+            )
+        return result
+
     def commit(self, pending: Pending) -> None:
         """Apply a merge. The map must not have changed since that merge."""
         if pending.base != len(self.entities):
@@ -134,6 +215,46 @@ class SessionMap:
         spans = _dedup(spans)
         intervals = _intervals(spans)
         return _Merger(self, results).run(text, intervals, results)
+
+
+_JSON_TYPES: Final = {
+    dict: "object",
+    list: "array",
+    str: "str",
+    int: "int",
+    float: "float",
+    bool: "bool",
+    type(None): "null",
+}
+
+
+def _type_name(value: object) -> str:
+    return _JSON_TYPES.get(type(value), type(value).__name__)
+
+
+def _mapping(value: object, path: str) -> Mapping[str, object]:
+    if not isinstance(value, Mapping):
+        raise TypeError(f"{path} must be an object, not {_type_name(value)}")
+    return value
+
+
+def _sequence(value: object, path: str) -> list[object]:
+    if not isinstance(value, list):
+        raise TypeError(f"{path} must be an array, not {_type_name(value)}")
+    return value
+
+
+def _field(obj: Mapping[str, object], key: str, path: str) -> object:
+    if key not in obj:
+        raise ValueError(f"{path} is missing {key!r}")
+    return obj[key]
+
+
+def _str(obj: Mapping[str, object], key: str, path: str) -> str:
+    value = _field(obj, key, path)
+    if not isinstance(value, str):
+        raise TypeError(f"{path}.{key} must be a str, not {_type_name(value)}")
+    return value
 
 
 def _shift_and_check(

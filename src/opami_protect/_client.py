@@ -21,7 +21,7 @@ from opami_protect._detect import DetectCall, OutputMode
 from opami_protect._errors import OpamiProtectError
 from opami_protect._protect import ProtectCall, Protected
 from opami_protect._results import DetectResult
-from opami_protect._session import Session
+from opami_protect._session import Session, load_state
 from opami_protect._split import DEFAULT_MAX_CHARS, check_max_chars
 
 
@@ -217,6 +217,7 @@ class OpamiProtect:
         model: str = DEFAULT_MODEL,
         exclude: Sequence[str] | None = None,
         max_chars: int = DEFAULT_MAX_CHARS,
+        state: str | None = None,
     ) -> Session:
         """Start a session: one placeholder map for long texts and many documents.
 
@@ -238,11 +239,22 @@ class OpamiProtect:
                 on-premise ``PROTECT_MAX_TEXT_CHARS`` if it is lower. Must be
                 an int of at least 1,000: raises ``TypeError`` or
                 ``ValueError`` here otherwise.
+            state: A string from ``session.to_json()``, to continue a stored
+                session: its labels are kept and new labels continue the
+                numbering. The JSON holds the real private details, so
+                store it as carefully as the original text. Raises
+                ``TypeError`` when it is not a str or a JSON value has the
+                wrong type, and ``ValueError`` when it is not valid JSON or
+                not a valid session state. Messages name only a path and a
+                type, never a value.
 
         The overlap between parts is billed: about 200 characters per extra
         part.
         """
-        return Session(self, model=model, exclude=exclude, max_chars=check_max_chars(max_chars))
+        max_chars = check_max_chars(max_chars)
+        return Session(
+            self, model=model, exclude=exclude, max_chars=max_chars, state=load_state(state)
+        )
 
     def _sleep(self, seconds: float) -> None:
         time.sleep(seconds)
