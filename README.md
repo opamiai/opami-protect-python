@@ -2,7 +2,19 @@
 
 [![PyPI](https://img.shields.io/pypi/v/opami-protect)](https://pypi.org/project/opami-protect/)
 
-Hide private and sensitive data in a text before you send it to a model, then put the real details back in the answer.
+A Python client that replaces personal data (PII) in LLM prompts with placeholders and puts the real details back on your machine; the model runs in the EU.
+
+```python
+from opami_protect import OpamiProtect
+
+with OpamiProtect() as client:  # reads your key from OPAMI_API_KEY
+    protected = client.protect("Write to Zoë Müller at zoe@example.com.", model="protect-v1")
+    print(protected.text)  # Write to [PERSON_1] at [EMAIL_1].
+    answer = f"Here is your draft: {protected.text}"  # call your model here
+    print(protected.restore(answer))  # Here is your draft: Write to Zoë Müller at zoe@example.com.
+```
+
+Docs: https://console.opami.ai/docs. Benchmark: https://bench.opami.ai. Package: https://pypi.org/project/opami-protect/.
 
 ## Install
 

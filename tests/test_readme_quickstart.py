@@ -178,3 +178,24 @@ def test_async_block_runs_unchanged(
         "output": "placeholders",
     }
     assert capsys.readouterr().out.rstrip("\n") == _example_output().rstrip("\n")
+
+
+def _intro_blocks() -> tuple[str, str]:
+    readme = read_readme()
+    intro = readme.split("\n## Install\n", 1)[0]
+    blocks = [code for lang, code in fenced_blocks(intro) if lang == "python"]
+    assert len(blocks) == 1
+    return blocks[0], intro
+
+
+def test_intro_example_runs(
+    mocked_api: list[httpx.Request], capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, _ = _intro_blocks()
+    exec(compile(code, "README.md#intro", "exec"), {"__name__": "__main__"})
+
+    assert len(mocked_api) == 1
+    assert mocked_api[0].headers["authorization"] == f"Bearer {TEST_KEY}"
+    assert json.loads(mocked_api[0].content)["model"] == "protect-v1"
+    expected = [line.split("  # ", 1)[1] for line in code.splitlines() if "print(" in line]
+    assert capsys.readouterr().out.splitlines() == expected

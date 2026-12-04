@@ -220,3 +220,41 @@ def test_long_texts_section() -> None:
     ]
     assert missing(text, needles) == []
     assert "OPAMI_BASE_URL" not in text
+
+
+SENTENCE = (
+    "A Python client that replaces personal data (PII) in LLM prompts with placeholders "
+    "and puts the real details back on your machine; the model runs in the EU."
+)
+
+
+def _intro() -> str:
+    return read_readme().split("\n## Install\n", 1)[0]
+
+
+def test_intro_sentence_and_example() -> None:
+    lines = _intro().splitlines()
+    assert lines[0] == "# opami-protect"
+    assert lines[4] == SENTENCE
+    assert len(SENTENCE) <= 200
+    blocks = [code for lang, code in fenced_blocks(_intro()) if lang == "python"]
+    assert len(blocks) == 1
+    assert len([line for line in blocks[0].splitlines() if line.strip()]) <= 10
+    assert "api_key" not in blocks[0]
+    assert 'model="protect-v1"' in blocks[0]
+
+
+def test_intro_links() -> None:
+    intro = _intro()
+    for url in (
+        "https://console.opami.ai/docs",
+        "https://bench.opami.ai",
+        "https://pypi.org/project/opami-protect/",
+    ):
+        assert url in intro
+
+
+def test_no_dashes() -> None:
+    for dash in ("—", "–"):
+        assert dash not in _intro()
+        assert dash not in SENTENCE
