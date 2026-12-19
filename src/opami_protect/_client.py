@@ -1,7 +1,7 @@
 """Sync Opami Protect client (constructor, key handling and the send loop)."""
 
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from types import TracebackType
 
 import httpx
@@ -16,9 +16,11 @@ from opami_protect._config import (
     resolve_api_key,
     resolve_base_url,
 )
+from opami_protect._conversation import Conversation
 from opami_protect._core import Call, Done, R
 from opami_protect._detect import DetectCall, OutputMode
 from opami_protect._errors import OpamiProtectError
+from opami_protect._labels import LabelTable
 from opami_protect._protect import ProtectCall, Protected
 from opami_protect._results import DetectResult
 from opami_protect._session import Session, load_state
@@ -114,6 +116,7 @@ class OpamiProtect:
         output: OutputMode | None = None,
         seed: str | None = None,
         locale: str | None = None,
+        labels: LabelTable | Mapping[str, object] | None = None,
         idempotency_key: str | None = None,
     ) -> DetectResult:
         """Find private and sensitive details in ``text`` (``POST /v1/detect``).
@@ -137,9 +140,19 @@ class OpamiProtect:
             locale: Replace mode only. The language of the fake details, for
                 example ``"en-US"``, or ``"auto"``. The API decides which are
                 supported. Not sent when ``None``.
+            labels: Placeholders mode only. A label table that keeps the same
+                labels across the calls of one conversation: a ``LabelTable``, or
+                a dict such as ``{}`` (a new table) or a saved ``table.to_dict()``.
+                The updated table is ``result.labels``. See ``conversation()`` for
+                a helper that does this for you. Not sent when ``None``. Raises
+                ``ValueError`` before any request with another ``output``, or
+                with ``idempotency_key``: a call with ``labels`` is sent without an
+                Idempotency-Key, so only a rate limit answer is retried (other
+                retryable errors may come after the API accepted the call). The table holds real private
+                details: store it as carefully as the original text.
             idempotency_key: Sent as the ``Idempotency-Key`` header, never in the
                 body. If ``None``, the client generates a UUID4 for this call and
-                reuses it on this call's retries. The API checks the value (1 to
+                reuses it on this call's retries (not with ``labels``). The API checks the value (1 to
                 255 visible ASCII characters) and keeps a key for 24 hours
                 after a call that charged or is still running, so reusing such
                 a key makes the API answer 409 ``idempotency_key_reused``. A
@@ -161,6 +174,7 @@ class OpamiProtect:
                 output=output,
                 seed=seed,
                 locale=locale,
+                labels=labels,
                 idempotency_key=idempotency_key,
                 max_retries=self._max_retries,
             )
@@ -172,6 +186,7 @@ class OpamiProtect:
         *,
         model: str = DEFAULT_MODEL,
         exclude: Sequence[str] | None = None,
+        labels: LabelTable | Mapping[str, object] | None = None,
         idempotency_key: str | None = None,
     ) -> Protected:
         """Hide the private and sensitive details of ``text`` for a model call.
@@ -191,9 +206,16 @@ class OpamiProtect:
                 it does not know. The default changes only in a minor release of this
                 package.
             exclude: Entity types to leave alone. Not sent when ``None``.
+            labels: A label table that keeps the same labels across the calls of
+                one conversation: a ``LabelTable``, or a dict such as ``{}`` (a new
+                table) or a saved ``table.to_dict()``. The updated table is
+                ``result.labels``. Not sent when ``None``. Refused before any
+                request together with ``idempotency_key``: a call with
+                ``labels`` is sent without an Idempotency-Key, so only a 429 is
+                retried. ``conversation()`` does this for you.
             idempotency_key: Sent as the ``Idempotency-Key`` header, never in the
                 body. If ``None``, the client generates a UUID4 for this call and
-                reuses it on this call's retries. The API checks the value (1 to
+                reuses it on this call's retries (not with ``labels``). The API checks the value (1 to
                 255 visible ASCII characters) and keeps a key for 24 hours
                 after a call that charged or is still running, so reusing such
                 a key makes the API answer 409 ``idempotency_key_reused``. A
@@ -208,6 +230,7 @@ class OpamiProtect:
                 exclude=exclude,
                 idempotency_key=idempotency_key,
                 max_retries=self._max_retries,
+                labels=labels,
             )
         )
 
@@ -257,6 +280,42 @@ class OpamiProtect:
         return Session(
             self, model=model, exclude=exclude, max_chars=max_chars, state=load_state(state)
         )
+
+    def conversation(
+        self,
+        labels: LabelTable | Mapping[str, object] | None = None,
+        *,
+        model: str = DEFAULT_MODEL,
+        exclude: Sequence[str] | None = None,
+        max_chars: int = DEFAULT_MAX_CHARS,
+    ) -> Conversation:
+        """Start a conversation: the same labels across the calls of one chat.
+
+        ``conversation.protect(text)`` sends the label table with each text and
+        keeps the updated table, so ``Marta`` in a later text gets the label of
+        ``Marta Silva`` from an earlier one. ``conversation.restore(answer)``
+        puts the real details back, and ``conversation.labels`` is the table as a
+        plain dict: save it with the chat and pass it as ``labels`` to continue
+        later. Opami stores nothing; the table holds the real private details, so
+        store it as carefully as the original texts. Use one conversation per chat
+        and per end customer. This is for the cloud API; the self-hosted server
+        has ``session()``.
+
+        Args:
+            labels: A saved table (``conversation.labels``, or a ``LabelTable``)
+                to continue a conversation. ``None`` starts a new one. Raises
+                ``TypeError`` or ``ValueError`` here when it is not a table.
+            model: The Opami Protect model name, used for every call.
+                Defaults to ``"protect-v1"``.
+            exclude: Entity types to leave alone, used for every call. Not sent
+                when ``None``. A list or tuple is copied here.
+            max_chars: The largest part, in code points. A longer text is split
+                into overlapping parts and the table is passed on from part to
+                part. Must be an int of at least 1,000: raises ``TypeError`` or
+                ``ValueError`` here otherwise.
+        """
+        max_chars = check_max_chars(max_chars)
+        return Conversation(self, labels=labels, model=model, exclude=exclude, max_chars=max_chars)
 
     def _sleep(self, seconds: float) -> None:
         time.sleep(seconds)

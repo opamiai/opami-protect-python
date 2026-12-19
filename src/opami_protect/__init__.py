@@ -2,6 +2,7 @@
 
 from opami_protect._async_client import AsyncOpamiProtect
 from opami_protect._client import OpamiProtect
+from opami_protect._conversation import AsyncConversation, Conversation
 from opami_protect._detect import OutputMode
 from opami_protect._errors import (
     AccessCheckUnavailableError,
@@ -46,6 +47,7 @@ from opami_protect._errors import (
     UnknownCategoryError,
     UnknownModelError,
 )
+from opami_protect._labels import LabelEntry, LabelTable
 from opami_protect._protect import Protected, restore
 from opami_protect._results import (
     Detection,
@@ -67,6 +69,7 @@ __all__ = [
     "AccountBlockedError",
     "AccountNotActiveError",
     "AgentStartingError",
+    "AsyncConversation",
     "AsyncOpamiProtect",
     "AsyncSession",
     "AuthenticationError",
@@ -74,6 +77,7 @@ __all__ = [
     "BuildNotAllowedError",
     "CapacityReachedError",
     "ConflictError",
+    "Conversation",
     "DetectResult",
     "Detection",
     "EvaluationCapReachedError",
@@ -83,6 +87,8 @@ __all__ = [
     "InvalidRequestError",
     "InvalidTextError",
     "KeyExpiredError",
+    "LabelEntry",
+    "LabelTable",
     "LeaseExpiredError",
     "LeaseInvalidError",
     "LicenceStoppedError",

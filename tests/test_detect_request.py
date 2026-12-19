@@ -129,6 +129,7 @@ def test_signature(cls: Any) -> None:
         "output",
         "seed",
         "locale",
+        "labels",
         "idempotency_key",
     ]
     assert params[1].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD

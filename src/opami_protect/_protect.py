@@ -11,6 +11,7 @@ import httpx
 
 from opami_protect._core import Done, RequestSpec, Retry
 from opami_protect._detect import DetectCall
+from opami_protect._labels import LabelTable
 from opami_protect._restore import restore_text
 from opami_protect._results import Detection, DetectResult, Placeholder, Usage, invalid_response
 from opami_protect._stored import placeholders_from_stored
@@ -25,7 +26,8 @@ class Protected:
     ``text`` is the placeholder text: send it to the model. ``placeholders``
     holds the real private details, so store it as carefully as the original
     text. This is pseudonymisation, not anonymity: the placeholder text can
-    still point to a person through context. The ``repr`` hides the text.
+    still point to a person through context. ``labels`` is the updated label table
+    when the call sent ``labels``, else ``None``. The ``repr`` hides the text.
     """
 
     text: str
@@ -33,6 +35,7 @@ class Protected:
     detections: list[Detection]
     usage: Usage
     request_id: str
+    labels: LabelTable | None = None
 
     def restore(self, answer: str) -> str:
         """Put the real private details back into the model's answer (step 4).
@@ -48,7 +51,10 @@ class Protected:
 
     @classmethod
     def from_placeholders(
-        cls, placeholders: Iterable[Placeholder | Mapping[str, object]]
+        cls,
+        placeholders: Iterable[Placeholder | Mapping[str, object]]
+        | Mapping[str, object]
+        | LabelTable,
     ) -> Protected:
         """Rebuild a Protected from a stored placeholder list, to restore an answer later.
 
@@ -60,6 +66,8 @@ class Protected:
 
         Each entry is a Placeholder or a dict with the string keys "placeholder",
         "entity_id", "type" and "text"; other keys are ignored.
+        A ``LabelTable``, or its dict (``table.to_dict()``), also works: each placeholder
+        is restored with the text of its first entry.
         Runs locally: no network call, no client and no API key are needed.
 
         The list holds the real private details (each entry's "text").
@@ -87,15 +95,20 @@ class Protected:
         )
 
 
-def restore(text: str, placeholders: Iterable[Placeholder | Mapping[str, object]]) -> str:
-    """Put the real details back into ``text``, using a saved placeholder list.
+def restore(
+    text: str,
+    placeholders: Iterable[Placeholder | Mapping[str, object]] | Mapping[str, object] | LabelTable,
+) -> str:
+    """Put the real details back into ``text``, using a saved placeholder list or label table.
 
     Returns the same result as
     ``Protected.from_placeholders(placeholders).restore(text)``, and raises the
     same errors.
 
     Each entry is a ``Placeholder`` or a dict with the string keys "placeholder",
-    "entity_id", "type" and "text"; other keys are ignored. The match is exact and
+    "entity_id", "type" and "text"; other keys are ignored. Instead of a list you can
+    pass a ``LabelTable`` or its dict (``{"language": ..., "entries": [...]}``): the
+    first entry of each placeholder is the text put back. The match is exact and
     done in one pass: placeholders that are not in the list stay as written.
 
     Runs locally: no network call, no client and no API key are needed.
@@ -128,6 +141,7 @@ def protected_from_result(result: DetectResult) -> Protected:
         detections=result.detections,
         usage=result.usage,
         request_id=result.request_id,
+        labels=result.labels,
     )
 
 
@@ -148,6 +162,7 @@ class ProtectCall:
         exclude: object,
         idempotency_key: object,
         max_retries: int,
+        labels: object = None,
     ) -> None:
         self._detect = DetectCall(
             text,
@@ -156,6 +171,7 @@ class ProtectCall:
             output=PROTECT_OUTPUT,
             seed=None,
             locale=None,
+            labels=labels,
             idempotency_key=idempotency_key,
             max_retries=max_retries,
         )

@@ -122,6 +122,31 @@ with OpamiProtect() as client:
 - `session.to_json()` and `client.session(state=...)` save and continue a session. The JSON holds the real details, so store it as carefully as the original text.
 - Do not merge the placeholder lists of separate `protect()` calls yourself: their numbers clash. Use a session instead.
 
+## Keep the same labels across a conversation
+
+On the cloud API, `[PERSON_1]` in one call is not `[PERSON_1]` in the next, because the numbers restart. A conversation keeps a label table, so the same person gets the same label in every message of one chat:
+
+```python
+from opami_protect import OpamiProtect
+
+with OpamiProtect() as client:
+    chat = client.conversation()  # one per chat and per end customer
+
+    chat.protect("Marta Silva asked for a refund.")  # "[PERSON_1] asked for a refund."
+    chat.protect("Marta called again. Rui Costa answered.")  # Marta keeps [PERSON_1]
+
+    answer = "Please tell [PERSON_1] that [PERSON_2] will call back."  # your model's reply
+    print(chat.restore(answer))  # the real names go back in, on your machine
+
+    saved = chat.labels  # a plain dict: save it as JSON with the chat
+    later = client.conversation(labels=saved)  # continue the chat later
+```
+
+- `chat.protect(text)` sends the table with the text and keeps the updated one. A text longer than 20,000 characters is split, and the table is passed from part to part.
+- `chat.restore(answer)` puts back the text of the first entry of each label. A label it does not know stays as written. `restore(answer, chat.labels)` does the same without a conversation.
+- `chat.labels` holds the real details, so store it as carefully as the original text. Opami stores nothing: you keep the table.
+- Without a conversation, pass `labels={}` to `client.protect(...)` or `client.detect(..., output="placeholders")`, and read `result.labels`. `labels` cannot be used with `idempotency_key`, so such a call is sent without one and only a 429 is retried. This is for the cloud API; the self-hosted server has `session()`.
+
 ## Async
 
 The async client does the same flow. It also reads your key from `OPAMI_API_KEY`.

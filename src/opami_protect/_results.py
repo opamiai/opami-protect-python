@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from opami_protect._errors import OpamiProtectError
+from opami_protect._labels import LabelEntry, LabelTable
 
 _COST_RE = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 
@@ -92,7 +93,8 @@ class DetectResult:
 
     Fields: ``request_id``, ``model``, ``detections`` (in the API's order) and
     ``usage``. With ``output="placeholders"`` also ``placeholder_text`` and
-    ``placeholders``; with ``output="replace"`` also ``replaced_text`` and
+    ``placeholders``, and ``labels`` (the updated label table) when the call sent
+    ``labels``; with ``output="replace"`` also ``replaced_text`` and
     ``replacements``. Fields of other modes are ``None``. The repr shows
     counts, never the detected text.
     """
@@ -105,6 +107,7 @@ class DetectResult:
     placeholders: list[Placeholder] | None = None
     replaced_text: str | None = None
     replacements: list[Replacement] | None = None
+    labels: LabelTable | None = None
 
     def __repr__(self) -> str:
         n = len(self.detections)
@@ -118,6 +121,9 @@ class DetectResult:
             m = len(self.replacements)
             word = "replacement" if m == 1 else "replacements"
             extra += f", replaced_text=<hidden>, replacements=<{m} {word}>"
+        if self.labels is not None:
+            m = len(self.labels.entries)
+            extra += f", labels=<{m} {'entry' if m == 1 else 'entries'}>"
         return (
             f"DetectResult(request_id={self.request_id!r}, model={self.model!r}, "
             f"detections=<{n} {noun}>, usage={self.usage!r}{extra})"
@@ -180,6 +186,36 @@ def _parse_replacement(item: object, path: str) -> Replacement:
     )
 
 
+def parse_labels(value: object) -> LabelTable:
+    """Read the ``labels`` object of a detect response (a malformed one is an invalid response)."""
+    if not isinstance(value, dict):
+        raise invalid_response("labels")
+    language = value.get("language")
+    if not isinstance(language, str):
+        raise invalid_response("labels.language")
+    raw = value.get("entries")
+    if raw is None:
+        raw = []
+    if not isinstance(raw, list):
+        raise invalid_response("labels.entries")
+    entries: list[LabelEntry] = []
+    for i, item in enumerate(raw):
+        path = f"labels.entries[{i}]"
+        if not isinstance(item, dict):
+            raise invalid_response(path)
+        placeholder = item.get("placeholder")
+        if not isinstance(placeholder, str):
+            raise invalid_response(f"{path}.placeholder")
+        text = item.get("text")
+        if not isinstance(text, str):
+            raise invalid_response(f"{path}.text")
+        kind = item.get("type")
+        if kind is not None and not isinstance(kind, str):
+            raise invalid_response(f"{path}.type")
+        entries.append(LabelEntry(placeholder=placeholder, text=text, type=kind))
+    return LabelTable(language=language, entries=entries)
+
+
 def parse_detect_response(data: object, *, output: str | None = None) -> DetectResult:
     """Build a DetectResult from a decoded detect body; offsets pass through.
 
@@ -208,6 +244,7 @@ def parse_detect_response(data: object, *, output: str | None = None) -> DetectR
         placeholders = [
             _parse_placeholder(item, f"placeholders[{i}]") for i, item in enumerate(raw_ph)
         ]
+        labels = parse_labels(data["labels"]) if "labels" in data else None
         return DetectResult(
             request_id=request_id,
             model=model,
@@ -215,6 +252,7 @@ def parse_detect_response(data: object, *, output: str | None = None) -> DetectR
             usage=usage,
             placeholder_text=placeholder_text,
             placeholders=placeholders,
+            labels=labels,
         )
     if output == "replace":
         replaced_text = data.get("replaced_text")
