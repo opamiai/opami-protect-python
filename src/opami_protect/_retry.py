@@ -28,8 +28,15 @@ def backoff_delay(retries_done: int) -> float:
     return base * (1.0 - BACKOFF_JITTER * jitter)
 
 
-def retry_delay(err: APIStatusError, *, retries_done: int, max_retries: int) -> float | None:
-    """Return the seconds to wait before retrying ``err``, or None to raise it."""
+def retry_delay(
+    err: APIStatusError, *, retries_done: int, max_retries: int, keyed: bool = True
+) -> float | None:
+    """Return the seconds to wait before retrying ``err``, or None to raise it.
+
+    ``keyed`` is False for a call sent without an Idempotency-Key (a call with
+    ``labels``). Only a 429 is retried then: a 408 or a 503 can come after the API
+    accepted the call, and a retry without a key could be charged twice.
+    """
     if retries_done >= max_retries:
         return None
     if (err.status, err.code) in _RATE_LIMIT_CODES:
@@ -38,6 +45,8 @@ def retry_delay(err: APIStatusError, *, retries_done: int, max_retries: int) -> 
         if err.retry_after > MAX_RETRY_AFTER:
             return None
         return float(err.retry_after)
+    if not keyed:
+        return None
     # TS-21: errors the API answers before or without running the model (SB-7).
     # A 408 with any code; Retry-After is not used for these.
     if err.status == 408 or (err.status == 503 and err.code in _BACKOFF_503_CODES):

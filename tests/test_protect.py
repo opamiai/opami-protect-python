@@ -328,9 +328,9 @@ async def test_sync_async_equal() -> None:
 def test_signature(cls: Any) -> None:
     sig = inspect.signature(cls.protect)
     params = sig.parameters
-    assert list(params) == ["self", "text", "model", "exclude", "idempotency_key"]
+    assert list(params) == ["self", "text", "model", "exclude", "labels", "idempotency_key"]
     assert params["text"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
-    for name in ("model", "exclude", "idempotency_key"):
+    for name in ("model", "exclude", "labels", "idempotency_key"):
         assert params[name].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["model"].default == "protect-v1"
     assert params["exclude"].default is None

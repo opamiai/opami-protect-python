@@ -12,7 +12,14 @@ from typing import Any
 import pytest
 
 import opami_protect
-from opami_protect import AsyncOpamiProtect, OpamiProtect, Placeholder, Protected, restore
+from opami_protect import (
+    AsyncOpamiProtect,
+    LabelTable,
+    OpamiProtect,
+    Placeholder,
+    Protected,
+    restore,
+)
 from opami_protect import _protect as protect_module
 from opami_protect._restore import restore_text
 from tests.test_from_placeholders import (
@@ -131,7 +138,9 @@ def test_public_surface() -> None:
         assert p.default is inspect.Parameter.empty
     assert typing.get_type_hints(restore) == {
         "text": str,
-        "placeholders": Iterable[Placeholder | Mapping[str, object]],
+        "placeholders": Iterable[Placeholder | Mapping[str, object]]
+        | Mapping[str, object]
+        | LabelTable,
         "return": str,
     }
     assert restore(text=ANSWER, placeholders=PH) == EXPECTED

@@ -75,6 +75,7 @@ def test_class() -> None:
         "detections",
         "usage",
         "request_id",
+        "labels",
     ]
     assert p == prot()
     other = prot()

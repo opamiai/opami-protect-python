@@ -236,9 +236,9 @@ def test_source_guard() -> None:
         assert not isinstance(node, ast.Import), "plain import not allowed"
         if isinstance(node, ast.ImportFrom):
             if node.level == 1:
-                assert node.module == "_results"
+                assert node.module in {"_results", "_labels"}
             elif node.level == 0:
-                assert node.module in allowed | {"opami_protect._results"}
+                assert node.module in allowed | {"opami_protect._results", "opami_protect._labels"}
             else:
                 raise AssertionError("bad relative import")
         if isinstance(node, ast.Call):

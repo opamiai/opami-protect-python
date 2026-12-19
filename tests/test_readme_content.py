@@ -9,6 +9,7 @@ HEADINGS = [
     "Install",
     "Quickstart",
     "Long texts and many documents",
+    "Keep the same labels across a conversation",
     "Async",
     "Detect",
     "Choose what stays visible",

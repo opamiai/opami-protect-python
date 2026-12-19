@@ -5,9 +5,18 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Final
 
+from ._labels import LabelTable, table_from_mapping
 from ._results import Placeholder
 
 PLACEHOLDER_KEYS: Final = ("placeholder", "entity_id", "type", "text")
+
+
+def table_placeholders(table: LabelTable) -> list[Placeholder]:
+    """The placeholder list of a label table, in table order (the first entry of a label wins)."""
+    return [
+        Placeholder(placeholder=e.placeholder, entity_id="", type=e.type or "", text=e.text)
+        for e in table.entries
+    ]
 
 
 def placeholders_from_stored(items: object) -> list[Placeholder]:
@@ -17,7 +26,14 @@ def placeholders_from_stored(items: object) -> list[Placeholder]:
     string keys ``placeholder``, ``entity_id``, ``type`` and ``text``; other
     keys are ignored. Order, duplicates and empty strings are kept as given.
     Error messages name only an index, a key and a type, never a value.
+
+    A ``LabelTable``, or a dict in its shape (``{}`` or ``{"language": ..., "entries": [...]}``),
+    is also accepted: its entries are the list, in table order.
     """
+    if isinstance(items, LabelTable) or (
+        isinstance(items, Mapping) and (not items or "entries" in items or "language" in items)
+    ):
+        return table_placeholders(table_from_mapping(items, "labels"))
     if isinstance(items, (str, bytes, bytearray, Mapping)) or not isinstance(items, Iterable):
         raise TypeError(
             "placeholders must be a list of Placeholder objects or dicts, "

@@ -19,6 +19,7 @@ from opami_protect import _core, _errors, _log, _retry
 from opami_protect._config import DETECT_PATH
 from opami_protect._core import Done, RequestSpec, Retry
 from opami_protect._errors import error_from_response
+from opami_protect._labels import check_labels
 from opami_protect._request_errors import error_from_request_error, was_sent
 from opami_protect._results import DetectResult, parse_detect_response
 
@@ -42,11 +43,14 @@ def build_detect_body(
     output: object = None,
     seed: object = None,
     locale: object = None,
+    labels: object = None,
 ) -> dict[str, object]:
     """Return the detect body: ``model``, ``text``, then each optional field that is not None.
 
     Only Python types are checked; values are never inspected or changed
-    (``exclude`` is copied to a list). Error messages never contain a value.
+    (``exclude`` is copied to a list; ``labels`` is copied and sent as its dict). Error
+    messages never contain a value. ``labels`` needs ``output="placeholders"``: any other
+    output raises ``ValueError`` here, before any request.
     """
     if not isinstance(text, str):
         raise TypeError("text must be a str")
@@ -65,6 +69,10 @@ def build_detect_body(
     if locale is not None and not isinstance(locale, str):
         raise TypeError("locale must be a str")
 
+    table = check_labels(labels)
+    if table is not None and output != "placeholders":
+        raise ValueError('labels can only be used with output="placeholders"')
+
     body: dict[str, object] = {"model": model, "text": text}
     if exclude is not None:
         body["exclude"] = list(exclude)
@@ -74,6 +82,8 @@ def build_detect_body(
         body["seed"] = seed
     if locale is not None:
         body["locale"] = locale
+    if table is not None:
+        body["labels"] = table.to_dict()
     return body
 
 
@@ -128,27 +138,39 @@ class DetectCall:
         output: object = None,
         seed: object = None,
         locale: object = None,
+        labels: object = None,
         idempotency_key: object = None,
         max_retries: int = 0,
     ) -> None:
         body = build_detect_body(
-            text, model=model, exclude=exclude, output=output, seed=seed, locale=locale
+            text,
+            model=model,
+            exclude=exclude,
+            output=output,
+            seed=seed,
+            locale=locale,
+            labels=labels,
         )
+        self._labelled = labels is not None
+        if self._labelled and idempotency_key is not None:
+            raise ValueError("labels cannot be used with idempotency_key")
         self._content = encode_json(body)
         self._output: str | None = output if isinstance(output, str) else None
         checked_key = check_idempotency_key(idempotency_key)
-        if checked_key is None:
+        if checked_key is None and not self._labelled:
             checked_key = _core.new_idempotency_key()
-        self._idempotency_key: str = checked_key
+        # A call with labels sends no Idempotency-Key: the API refuses the two together.
+        self._idempotency_key: str | None = checked_key
         self._max_retries = max_retries
         self._retries_done = 0
         # The error of the attempt before this one, set only when it was retried (TS-21).
         self._previous_error: _errors.APIStatusError | None = None
 
     def next_request(self) -> RequestSpec:
-        return RequestSpec(
-            "POST", DETECT_PATH, self._content, {IDEMPOTENCY_KEY_HEADER: self._idempotency_key}
+        headers = (
+            {} if self._idempotency_key is None else {IDEMPOTENCY_KEY_HEADER: self._idempotency_key}
         )
+        return RequestSpec("POST", DETECT_PATH, self._content, headers)
 
     def on_response(self, response: httpx.Response) -> Done[DetectResult] | Retry:
         if 200 <= response.status_code < 300:
@@ -169,7 +191,10 @@ class DetectCall:
         if (err.status, err.code) == (503, "model_unavailable"):
             raise _errors.with_may_have_run(err)
         delay = _retry.retry_delay(
-            err, retries_done=self._retries_done, max_retries=self._max_retries
+            err,
+            retries_done=self._retries_done,
+            max_retries=self._max_retries,
+            keyed=not self._labelled,
         )
         if delay is None:
             raise err
