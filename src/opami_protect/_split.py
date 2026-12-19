@@ -7,9 +7,8 @@ from typing import Final
 DEFAULT_MAX_CHARS: Final = 20_000
 """Default part size in code points.
 
-It mirrors the production API's ``PROTECT_MAX_TEXT_CHARS`` (Greg, decision
-#8167). On-premise users whose ``PROTECT_MAX_TEXT_CHARS`` is lower pass their
-own value as ``max_chars``. This is the only place the number appears.
+It mirrors the production API's ``PROTECT_MAX_TEXT_CHARS``. On-premise users whose
+``PROTECT_MAX_TEXT_CHARS`` is lower pass their own value as ``max_chars``. This is the only place the number appears.
 """
 
 MIN_MAX_CHARS: Final = 1_000

@@ -186,8 +186,8 @@ class DetectCall:
             "idempotency_key_reused",
         ):
             raise _errors.with_may_have_run(self._previous_error) from err
-        # TS-21: not retried in 0.1.0, by Greg's decision (#5310): retrying a 503
-        # `model_unavailable` is deferred to a minor release after launch.
+        # TS-21: a 503 `model_unavailable` is not retried: an earlier attempt was admitted
+        # and the key is used up. Retrying it is deferred to a later minor release.
         if (err.status, err.code) == (503, "model_unavailable"):
             raise _errors.with_may_have_run(err)
         delay = _retry.retry_delay(

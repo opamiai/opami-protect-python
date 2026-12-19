@@ -527,7 +527,7 @@ def test_detect_module_text_matches_rules() -> None:
     assert "UUID4" in detect_module.__doc__
     source = Path(detect_module.__file__ or "").read_text()
     assert "key used up" not in source
-    assert "#5310" in source
+    assert "deferred to a later minor release" in source
 
 
 def test_max_retries_docstring_same_in_both() -> None:
