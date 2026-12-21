@@ -126,9 +126,20 @@ def test_exported() -> None:
     assert "Usage" in opami_protect.__all__
 
 
-def test_no_float_in_results_module() -> None:
+def test_no_float_in_the_money_code() -> None:
+    # Money is never a binary float. A detection's score is a float on purpose, so
+    # the check covers the code that holds and parses money: Usage and parse_usage.
     path = Path(__file__).parent.parent / "src" / "opami_protect" / "_results.py"
     tree = ast.parse(path.read_text())
+    money = [
+        node
+        for node in tree.body
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef))
+        and node.name in {"Usage", "parse_usage"}
+    ]
+    assert len(money) == 2
+    for root in money:
+        for node in ast.walk(root):
+            assert not (isinstance(node, ast.Name) and node.id == "float")
     for node in ast.walk(tree):
-        assert not (isinstance(node, ast.Name) and node.id == "float")
         assert not (isinstance(node, ast.keyword) and node.arg == "parse_float")

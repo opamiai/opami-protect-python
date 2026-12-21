@@ -13,7 +13,14 @@ from opami_protect._core import Done, RequestSpec, Retry
 from opami_protect._detect import DetectCall
 from opami_protect._labels import LabelTable
 from opami_protect._restore import restore_text
-from opami_protect._results import Detection, DetectResult, Placeholder, Usage, invalid_response
+from opami_protect._results import (
+    Detection,
+    DetectResult,
+    Placeholder,
+    Usage,
+    _ms,
+    invalid_response,
+)
 from opami_protect._stored import placeholders_from_stored
 
 PROTECT_OUTPUT: Final = "placeholders"
@@ -27,7 +34,9 @@ class Protected:
     holds the real private details, so store it as carefully as the original
     text. This is pseudonymisation, not anonymity: the placeholder text can
     still point to a person through context. ``labels`` is the updated label table
-    when the call sent ``labels``, else ``None``. The ``repr`` hides the text.
+    when the call sent ``labels``, else ``None``. ``model_ms`` is the time the
+    model itself took in whole milliseconds, summed over the parts of a split
+    text; ``None`` if the API did not send it. The ``repr`` hides the text.
     """
 
     text: str
@@ -36,6 +45,7 @@ class Protected:
     usage: Usage
     request_id: str
     labels: LabelTable | None = None
+    model_ms: int | None = None
 
     def restore(self, answer: str) -> str:
         """Put the real private details back into the model's answer (step 4).
@@ -74,7 +84,7 @@ class Protected:
         Store it as carefully as the original text.
         A rebuilt object only restores: its ``text`` and ``request_id`` are empty
         strings, ``detections`` is an empty list and ``usage`` is zero characters
-        at a cost of 0.
+        at a cost of 0, ``model_ms`` is ``None``.
         """
         return cls(
             text="",
@@ -91,7 +101,7 @@ class Protected:
             f"Protected(text=<hidden>, "
             f"placeholders=<{p} placeholder{'' if p == 1 else 's'}>, "
             f"detections=<{d} detection{'' if d == 1 else 's'}>, "
-            f"usage={self.usage!r}, request_id={self.request_id!r})"
+            f"usage={self.usage!r}, request_id={self.request_id!r}{_ms(self.model_ms)})"
         )
 
 
@@ -142,6 +152,7 @@ def protected_from_result(result: DetectResult) -> Protected:
         usage=result.usage,
         request_id=result.request_id,
         labels=result.labels,
+        model_ms=result.model_ms,
     )
 
 

@@ -314,6 +314,20 @@ async def test_usage_sum_and_request_ids(cls: Any) -> None:
     await h.close()
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize("cls", CLIENTS)
+async def test_model_ms_sum_and_scores_kept(cls: Any) -> None:
+    fake = FakeDetect(PEOPLE)
+    h = Harness(cls, fake)
+    text = "Ana Silva " + filler(3000)
+    session = h.session(max_chars=1000)
+    p = await h.protect(session, text)
+    assert p.model_ms == sum(r["model_ms"] for r in fake.responses)
+    assert p.detections
+    assert all(d.score == 0.9731 for d in p.detections)
+    await h.close()
+
+
 # --- failures --------------------------------------------------------------
 
 

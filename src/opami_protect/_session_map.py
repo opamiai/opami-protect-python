@@ -62,6 +62,7 @@ class _Span:
     part: int
     entity_id: str
     edge: bool
+    score: float = 1.0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -275,6 +276,7 @@ def _shift_and_check(
                     part=part,
                     entity_id=d.entity_id,
                     edge=is_edge_span(text, s, e, d.start, d.end),
+                    score=d.score,
                 )
             )
     return spans
@@ -401,6 +403,7 @@ class _Merger:
                         start=x.start,
                         end=x.end,
                         entity_id=entity.entity_id,
+                        score=x.score,
                     )
                 )
         pieces.append(text[pos:])

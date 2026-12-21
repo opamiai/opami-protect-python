@@ -215,7 +215,7 @@ def test_equality() -> None:
 def test_repr_safe() -> None:
     result = parse_detect_response(_body())
     d = result.detections[0]
-    assert repr(d) == "Detection(type='person.name.first', start=0, end=4)"
+    assert repr(d) == "Detection(type='person.name.first', start=0, end=4, score=1.0)"
     assert repr(result) == (
         "DetectResult(request_id='r1', model='protect-v1', detections=<1 detection>, "
         "usage=Usage(characters=18, cost_eur=Decimal('0.00001800')))"
@@ -242,3 +242,37 @@ def test_exports() -> None:
     assert "DetectResult" in opami_protect.__all__
     assert "Detection" in opami_protect.__all__
     assert "parse_detect_response" not in opami_protect.__all__
+
+
+# --- score and model_ms ------------------------------------------------------
+
+
+def test_score_and_model_ms_are_read() -> None:
+    result = parse_detect_response(_body(detections=[_det(score=0.9731)], model_ms=12))
+    assert result.detections[0].score == 0.9731
+    assert result.model_ms == 12
+    assert repr(result).endswith(", model_ms=12)")
+
+
+@pytest.mark.parametrize("score", [1, 0, 1.0])
+def test_score_accepts_whole_numbers(score: object) -> None:
+    d = parse_detect_response(_body(detections=[_det(score=score)])).detections[0]
+    assert d.score == float(score)  # type: ignore[arg-type]
+    assert isinstance(d.score, float)
+
+
+def test_older_api_without_the_fields() -> None:
+    result = parse_detect_response(_body())
+    assert result.detections[0].score == 1.0
+    assert result.model_ms is None
+    assert "model_ms" not in repr(result)
+
+
+@pytest.mark.parametrize("bad", [None, "0.9", True, -0.1, 1.5, float("nan"), float("inf")])
+def test_bad_score(bad: object) -> None:
+    _fail(_body(detections=[_det(score=bad)]), "detections[0].score")
+
+
+@pytest.mark.parametrize("bad", [None, "12", True, -1, 1.5])
+def test_bad_model_ms(bad: object) -> None:
+    _fail(_body(model_ms=bad), "model_ms")

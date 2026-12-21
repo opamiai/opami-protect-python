@@ -21,7 +21,7 @@ import anyio
 from opami_protect._labels import LabelTable, check_labels
 from opami_protect._protect import ProtectCall, Protected
 from opami_protect._restore import restore_text
-from opami_protect._results import Detection, Placeholder, Usage, invalid_response
+from opami_protect._results import Detection, Placeholder, Usage, invalid_response, total_model_ms
 from opami_protect._session import _check_text, _parts_to_send
 from opami_protect._session_map import is_edge_span
 from opami_protect._stored import table_placeholders
@@ -72,6 +72,7 @@ def _spans(
                         start=s + d.start,
                         end=s + d.end,
                         entity_id=d.entity_id,
+                        score=d.score,
                     ),
                     edge=is_edge_span(text, s, e, d.start, d.end),
                     part=i,
@@ -130,6 +131,7 @@ def _merge(text: str, ranges: Sequence[tuple[int, int]], results: Sequence[Prote
         ),
         request_id=",".join(r.request_id for r in results),
         labels=last,
+        model_ms=total_model_ms(r.model_ms for r in results),
     )
 
 
