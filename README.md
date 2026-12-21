@@ -189,12 +189,15 @@ with OpamiProtect() as client:
     result = client.detect("Write to Zoë Müller at zoe@example.com.", model="protect-v1")
 
 for detection in result.detections:
-    print(detection.type, detection.start, detection.end)
+    print(detection.type, detection.start, detection.end, detection.score)
 
 print(result.usage.cost_eur)  # a Decimal, the price in euros
+print(result.model_ms)  # the time the model took, in milliseconds
 ```
 
-- Each detection has `text`, `type`, `start` and `end`. `start` and `end` are zero-based, end-exclusive Unicode code point offsets, so `text[start:end]` is the detail.
+- Each detection has `text`, `type`, `start`, `end` and `score`. `start` and `end` are zero-based, end-exclusive Unicode code point offsets, so `text[start:end]` is the detail.
+- `score` is the model's confidence, from 0 to 1. It is not calibrated: 0.95 does not mean right 95% of the time, so choose a cut-off from your own data. It is exactly 1 where the model gives no score (checksum-validated values such as an IBAN, rule matches, untyped spans) and when the API is older than the score.
+- `model_ms` is the time the model itself took, in whole milliseconds: no queue, billing or network, so the time you measure is longer. `protect()` results have it too, summed over the parts of a long text. It is `None` if the API did not send it.
 - `usage.cost_eur` is a `Decimal`, the price in euros, exact as the API sends it. `usage.characters` is the number of characters billed.
 
 ## Choose what stays visible

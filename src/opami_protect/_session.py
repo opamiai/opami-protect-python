@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from opami_protect._protect import ProtectCall, Protected
 from opami_protect._restore import restore_text
-from opami_protect._results import Placeholder
+from opami_protect._results import Placeholder, total_model_ms
 from opami_protect._session_map import Merged, SessionMap
 from opami_protect._split import split_text
 
@@ -67,6 +67,7 @@ def _protected(merged: Merged, results: Sequence[Protected]) -> Protected:
         detections=merged.detections,
         usage=merged.usage,
         request_id=",".join(r.request_id for r in results),
+        model_ms=total_model_ms(r.model_ms for r in results),
     )
 
 

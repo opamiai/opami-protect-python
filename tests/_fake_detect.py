@@ -177,9 +177,11 @@ class FakeDetect:
                     "start": s.start,
                     "end": s.end,
                     "entity_id": ids[s.key],
+                    "score": 0.9731,
                 }
                 for s in spans
             ],
+            "model_ms": 10 + i,
             "usage": {"characters": len(text), "cost_eur": str(PRICE * len(text))},
             "placeholder_text": "".join(pieces),
             "placeholders": placeholders,
